@@ -12,8 +12,230 @@
  ],
  "blocks": [
   {
+   "type": "sql-lab",
+   "db": "db.sql",
+   "items": [],
+   "case": {
+    "title": "练习数据库（5 张表）",
+    "collapsed": true,
+    "story": "一家卖血压计、体温计的小公司，客户、产品、订单、订单明细、库存都是自己编的演示数据（故意埋了几处数据问题，课里会一个个查出来）。页面里的数据库是 **SQLite**，和 Oracle、SQL Server 的不同写法在第 8 节对照。\n\n下面每个虚线框都是可以运行的例子：进页面会按顺序自动跑一次，可以直接改了再点「▶ 运行」，改乱了点「恢复示例」；每个框只显示**最后一条语句**的结果。会改数据的例子改乱了，点本页最下面的「重置数据库」。",
+    "tables": [
+     {
+      "name": "customers",
+      "desc": "客户主数据",
+      "cols": [
+       [
+        "cust_id",
+        "客户编号，主键"
+       ],
+       [
+        "name",
+        "客户名"
+       ],
+       [
+        "country",
+        "国家：SG / MY，可能为空"
+       ]
+      ]
+     },
+     {
+      "name": "products",
+      "desc": "产品主数据",
+      "cols": [
+       [
+        "sku",
+        "产品编号，主键"
+       ],
+       [
+        "name",
+        "产品名"
+       ],
+       [
+        "category",
+        "类别：BP / TEMP / NEB / PAIN"
+       ],
+       [
+        "unit_cost",
+        "单位成本"
+       ]
+      ]
+     },
+     {
+      "name": "orders",
+      "desc": "订单抬头，一张订单一行",
+      "cols": [
+       [
+        "order_id",
+        "订单号，主键"
+       ],
+       [
+        "cust_id",
+        "→ customers.cust_id"
+       ],
+       [
+        "order_date",
+        "下单日期，文本 'YYYY-MM-DD'"
+       ],
+       [
+        "status",
+        "SHIPPED / OPEN / CANCELLED"
+       ]
+      ]
+     },
+     {
+      "name": "order_lines",
+      "desc": "订单明细，一张订单里的每个产品一行",
+      "cols": [
+       [
+        "order_id",
+        "→ orders.order_id"
+       ],
+       [
+        "line_no",
+        "行号"
+       ],
+       [
+        "sku",
+        "→ products.sku"
+       ],
+       [
+        "qty",
+        "数量"
+       ],
+       [
+        "unit_price",
+        "成交单价"
+       ]
+      ]
+     },
+     {
+      "name": "inventory",
+      "desc": "库存，一个 SKU 在一个仓库的一种状态一行",
+      "cols": [
+       [
+        "sku",
+        "→ products.sku"
+       ],
+       [
+        "warehouse",
+        "SG-WH / MY-WH"
+       ],
+       [
+        "on_hand",
+        "数量"
+       ],
+       [
+        "stock_status",
+        "AVAIL 可用 / QUAR 隔离"
+       ]
+      ]
+     }
+    ]
+   }
+  },
+  {
    "type": "text",
-   "md": "```python\n# 练习数据库：客户、产品、订单、订单明细、库存（自己编的演示数据）\nimport sqlite3\ndb = sqlite3.connect(\":memory:\")\ndb.executescript(\"\"\"\nCREATE TABLE customers(cust_id INTEGER PRIMARY KEY, name TEXT, country TEXT);\nCREATE TABLE products(sku TEXT PRIMARY KEY, name TEXT, category TEXT, unit_cost REAL);\nCREATE TABLE orders(order_id INTEGER PRIMARY KEY, cust_id INTEGER, order_date TEXT, status TEXT);\nCREATE TABLE order_lines(order_id INTEGER, line_no INTEGER, sku TEXT, qty INTEGER, unit_price REAL);\nCREATE TABLE inventory(sku TEXT, warehouse TEXT, on_hand INTEGER, stock_status TEXT);\n\"\"\")\nins = lambda t, rows: db.executemany(f\"INSERT INTO {t} VALUES ({','.join('?'*len(rows[0]))})\", rows)\nins(\"customers\", [(1,\"Alpha Pharmacy\",\"SG\"),(2,\"Beta Clinic\",\"SG\"),(3,\"Gamma Trading\",\"MY\"),\n                  (4,\"Delta Retail\",\"MY\"),(5,\"Echo Health\",\"SG\"),(6,\"Foxtrot Store\",None)])\nins(\"products\", [(\"BP100\",\"Arm BP Monitor\",\"BP\",30.0),(\"BP200\",\"Wrist BP Monitor\",\"BP\",22.0),\n                 (\"TH10\",\"Thermometer\",\"TEMP\",4.0),(\"NB50\",\"Nebulizer\",\"NEB\",35.0),\n                 (\"MS01\",\"Massager\",\"PAIN\",18.0),(\"OLD9\",\"Old Model\",\"BP\",10.0)])\nins(\"orders\", [(101,1,\"2026-09-01\",\"SHIPPED\"),(102,1,\"2026-09-03\",\"SHIPPED\"),(103,2,\"2026-09-03\",\"OPEN\"),\n               (104,3,\"2026-09-05\",\"SHIPPED\"),(105,3,\"2026-09-12\",\"CANCELLED\"),(106,4,\"2026-09-15\",\"OPEN\"),\n               (107,5,\"2026-09-20\",\"SHIPPED\"),(108,2,\"2026-09-22\",\"SHIPPED\"),(109,9,\"2026-09-25\",\"OPEN\")])\nins(\"order_lines\", [(101,1,\"BP100\",10,55.0),(101,2,\"TH10\",50,9.0),(102,1,\"BP200\",20,40.0),\n                    (103,1,\"NB50\",5,70.0),(104,1,\"BP100\",8,56.0),(104,2,\"MS01\",10,35.0),\n                    (105,1,\"TH10\",100,9.0),(106,1,\"BP200\",15,41.0),(106,2,\"TH10\",30,9.5),\n                    (107,1,\"NB50\",10,69.0),(107,2,\"BP100\",12,55.0),(108,1,\"MS01\",6,36.0),\n                    (108,2,\"XX99\",2,10.0),(109,1,\"BP100\",4,55.0)])\nins(\"inventory\", [(\"BP100\",\"SG-WH\",120,\"AVAIL\"),(\"BP100\",\"SG-WH\",30,\"QUAR\"),(\"BP200\",\"SG-WH\",200,\"AVAIL\"),\n                  (\"TH10\",\"SG-WH\",500,\"AVAIL\"),(\"NB50\",\"MY-WH\",40,\"AVAIL\"),(\"MS01\",\"MY-WH\",0,\"AVAIL\"),\n                  (\"BP200\",\"MY-WH\",25,\"QUAR\"),(\"OLD9\",\"SG-WH\",15,\"AVAIL\")])\ndb.commit()    # 先把建好的数据提交，后面的 rollback 才不会把它也撤销\nprint(\"建库完成：5 张表\")\n# 输出：建库完成：5 张表\n```\n```python\n# 辅助函数 q(sql)：运行一条 SQL 并打印结果表\ndef q(sql, params=()):\n    cur = db.execute(sql, params)\n    rows = cur.fetchall()\n    if cur.description:\n        print(\" | \".join(d[0] for d in cur.description))\n        for r in rows:\n            print(\" | \".join(\"NULL\" if v is None else str(v) for v in r))\n        print(f\"({len(rows)} 行)\")\n```\n\n### INSERT、UPDATE、DELETE 与事务\n\n> **标准定义 · 事务 (transaction)**\n>\n> 一组要么**全部成功、要么全部撤销**的数据修改。`COMMIT` 提交，让修改永久生效；`ROLLBACK` 撤销，回到事务开始之前的状态。\n>\n> *English: A group of changes that either all succeed or are all undone; COMMIT makes them permanent, ROLLBACK discards them.*\n\n**白话版：「改了先别急着存盘，确认没问题再 COMMIT；有问题还能 ROLLBACK」。**\n\n**安全习惯三步：** ① 先用同样的 WHERE 写一条 SELECT，看看会命中哪几行；② 执行 UPDATE / DELETE，检查**影响行数**是否等于预期；③ 确认后再 COMMIT。下面在库存副本上练（不动原表）：\n\n```python\ndb.execute(\"CREATE TABLE inv_copy AS SELECT * FROM inventory\")   # 在副本上练，不动原表\nprint(\"先 SELECT 确认要改的行：\")\nq(\"SELECT * FROM inv_copy WHERE sku = 'BP100' AND stock_status = 'QUAR'\")\ncur = db.execute(\"UPDATE inv_copy SET stock_status = 'AVAIL' WHERE sku = 'BP100' AND stock_status = 'QUAR'\")\nprint(\"UPDATE 影响行数:\", cur.rowcount)\ndb.rollback()\nq(\"SELECT stock_status, on_hand FROM inv_copy WHERE sku = 'BP100' ORDER BY on_hand\")\n# 输出：先 SELECT 确认要改的行：\n# 输出：sku | warehouse | on_hand | stock_status\n# 输出：BP100 | SG-WH | 30 | QUAR\n# 输出：(1 行)\n# 输出：UPDATE 影响行数: 1\n# 输出：stock_status | on_hand\n# 输出：QUAR | 30\n# 输出：AVAIL | 120\n# 输出：(2 行)\n```\n\n**读输出：** 先 SELECT 看到命中 1 行（BP100 的隔离库存）；UPDATE 影响行数是 1，符合预期；`rollback()` 之后，BP100 的两行库存回到原样（隔离 30、可用 120）。**影响行数和预期不一样时立刻 ROLLBACK。**\n\n**Oracle 的差别：** Oracle 里 DML（INSERT / UPDATE / DELETE）要显式 `COMMIT` 才永久生效；而 **DDL（CREATE / ALTER / DROP）会自动提交**，不能 ROLLBACK。所以 `DROP TABLE` 之前一定要想清楚。\n\n### 忘记写 WHERE\n\n```python\ncur = db.execute(\"UPDATE inv_copy SET on_hand = 0\")      # 忘了写 WHERE\nprint(\"忘了 WHERE，影响行数:\", cur.rowcount)\ndb.rollback()                                             # 撤销\nprint(\"rollback 之后，库存合计:\", db.execute(\"SELECT SUM(on_hand) FROM inv_copy\").fetchone()[0])\n# 输出：忘了 WHERE，影响行数: 8\n# 输出：rollback 之后，库存合计: 930\n```\n\n**读输出：** 忘了 WHERE，8 行库存全被改成 0，影响行数 8 一眼就能看出不对。rollback 之后库存合计恢复为 930。**这是新手最常见、代价最大的错误**，所以先 SELECT 再改、看影响行数、有事务保护，缺一不可。生产环境没有「撤销」键，要靠备份和变更审批。\n\n### 约束：数据库帮你守规矩\n\n> **标准定义 · 约束 (constraint)**\n>\n> 数据库对表里数据设的规则：**主键 (PRIMARY KEY)** 唯一且非空，标识一行；**外键 (FOREIGN KEY)** 必须引用存在的主键；**唯一 (UNIQUE)** 不允许重复；**非空 (NOT NULL)**；**检查 (CHECK)** 值必须满足条件。违反约束的写入会被**拒绝并报错**。\n>\n> *English: Rules the database enforces on data; violating writes are rejected.*\n\n**白话版：「系统拒绝写入，通常不是系统坏了，是数据撞到了规则」。**\n\n```python\ntry:\n    db.execute(\"INSERT INTO customers VALUES (1, 'Duplicate Co', 'SG')\")\nexcept Exception as e:\n    print(type(e).__name__, \"-\", e)\ndb.execute(\"DELETE FROM inv_copy WHERE sku = 'OLD9'\")\nprint(\"删除后行数:\", db.execute(\"SELECT COUNT(*) FROM inv_copy\").fetchone()[0])\ndb.rollback()\nprint(\"rollback 后行数:\", db.execute(\"SELECT COUNT(*) FROM inv_copy\").fetchone()[0])\n# 输出：IntegrityError - UNIQUE constraint failed: customers.cust_id\n# 输出：删除后行数: 7\n# 输出：rollback 后行数: 8\n```\n\n**读输出：** 往客户表插入已经存在的 `cust_id = 1`，数据库拒绝并报 `UNIQUE constraint failed`（主键重复）。在 Oracle 里对应的是 `ORA-00001: unique constraint violated`。**读报错信息能直接告诉你哪条规则被违反**，这对排查「为什么这张单导入失败」很有用。再看删除：删掉 OLD9 之后行数减 1，rollback 后恢复。注意我们的演示库**没有建外键**，所以订单 109 才能引用不存在的客户 9；有外键的库里这条订单会被拒绝。\n\n### 索引：让查询更快的「目录」\n\n> **标准定义 · 索引 (index)**\n>\n> 为某一列（或几列）建立的有序目录。按这一列查找时可以直接定位，不用扫描整张表。代价：占空间，写入时要多维护一份。\n>\n> *English: A sorted lookup structure on one or more columns that speeds up searches at the cost of extra storage and slower writes.*\n\n**白话版：「书后面的索引页：想找某个词，不用从头翻」。**\n\n```python\ndef uses_index(sql):\n    plan = db.execute(\"EXPLAIN QUERY PLAN \" + sql).fetchall()\n    return any(\"SEARCH\" in row[-1] for row in plan)\n\nsql1 = \"SELECT * FROM order_lines WHERE sku = 'BP100'\"\nsql2 = \"SELECT * FROM order_lines WHERE substr(sku, 1, 2) = 'BP'\"\nprint(\"没有索引，用索引吗：\", uses_index(sql1))\ndb.execute(\"CREATE INDEX idx_lines_sku ON order_lines(sku)\")\nprint(\"建索引后，用索引吗：\", uses_index(sql1))\nprint(\"对列套函数后，用索引吗：\", uses_index(sql2))\n# 输出：没有索引，用索引吗： False\n# 输出：建索引后，用索引吗： True\n# 输出：对列套函数后，用索引吗： False\n```\n\n**读输出：** 没有索引时按 `sku` 查要扫描整张表（`False`）；建了索引后查询走索引（`True`）。但对列套上函数（`substr(sku, 1, 2)`）后，索引**失效**（`False`），数据库要对每一行先算函数。**让索引失效的常见写法：对列套函数、`LIKE '%xxx'`（通配符在开头）、隐式类型转换（如文本列和数字比较）。** 这类写法叫非 **SARGable**，能改成「列保持原样、值去做计算」就改。\n\n**你不需要自己建索引**，但你可以对 IT 说：「这个查询按 `sku` 过滤，数据量大了很慢，是不是可以给 `sku` 加索引？」\n\n### 对照你的工作\n\n如果你的角色是 BA / 业务支持：**发现数据错误时，写清楚「要改哪几行、改成什么、依据是什么、影响多少行」，交给有权限的人（DBA 或系统管理员）按流程执行**，并保留修改前后的对账记录。这比自己直接改更安全，也更容易被审计接受。\n\n### 这一节你要带走的三句话\n\n1. **改数据前先用同样的 WHERE 写 SELECT，改完核对影响行数；事务让你能 ROLLBACK；Oracle 里 DDL 自动提交、不能回滚。**\n2. **约束是数据库的守门员：报错信息会告诉你哪条规则被违反（主键重复、外键不存在、不能为空）。**\n3. **索引像目录，加速查找但有代价；对列套函数、开头通配符会让索引失效；生产数据的修改要走变更流程。**"
+   "md": "### INSERT、UPDATE、DELETE 与事务\n\n> **标准定义 · 事务 (transaction)**\n>\n> 一组要么**全部成功、要么全部撤销**的数据修改。`COMMIT` 提交，让修改永久生效；`ROLLBACK` 撤销，回到事务开始之前的状态。\n>\n> *English: A group of changes that either all succeed or are all undone; COMMIT makes them permanent, ROLLBACK discards them.*\n\n**白话版：「改了先别急着存盘，确认没问题再 COMMIT；有问题还能 ROLLBACK」。**\n\n**安全习惯三步：** ① 先用同样的 WHERE 写一条 SELECT，看看会命中哪几行；② 执行 UPDATE / DELETE，检查**影响行数**是否等于预期；③ 确认后再 COMMIT。下面在库存副本上练（不动原表）："
+  },
+  {
+   "type": "sql-lab",
+   "db": "db.sql",
+   "items": [
+    {
+     "title": "在副本上练：建一张库存副本 inv_copy",
+     "example": "DROP TABLE IF EXISTS inv_copy;\nCREATE TABLE inv_copy AS SELECT * FROM inventory;\nSELECT COUNT(*) AS rows_copied FROM inv_copy;",
+     "id": "6.1"
+    },
+    {
+     "title": "① 先 SELECT 确认要改的行",
+     "example": "SELECT * FROM inv_copy\nWHERE sku = 'BP100' AND stock_status = 'QUAR';",
+     "id": "6.2"
+    },
+    {
+     "title": "② 在事务里 UPDATE，看影响行数，再 ROLLBACK",
+     "example": "BEGIN;\nUPDATE inv_copy SET stock_status = 'AVAIL'\nWHERE sku = 'BP100' AND stock_status = 'QUAR';\nSELECT changes() AS rows_affected;\nROLLBACK;",
+     "id": "6.3"
+    },
+    {
+     "title": "③ ROLLBACK 之后再看",
+     "example": "SELECT stock_status, on_hand FROM inv_copy\nWHERE sku = 'BP100'\nORDER BY on_hand;",
+     "id": "6.4"
+    }
+   ]
+  },
+  {
+   "type": "text",
+   "md": "**读结果：** 先 SELECT 看到命中 1 行（BP100 的隔离库存）；UPDATE 影响行数是 1，符合预期；`ROLLBACK` 之后，BP100 的两行库存回到原样（隔离 30、可用 120）。**影响行数和预期不一样时立刻 ROLLBACK。**\n\n各家写法：开始事务 SQLite 写 `BEGIN`，SQL Server 写 `BEGIN TRANSACTION`（或 `BEGIN TRAN`），Oracle 不用写（第一条 DML 自动开始）；看上一条语句影响了几行，SQLite 用 `changes()`，SQL Server 用 `@@ROWCOUNT`，SSMS 和 Oracle 的工具也会直接显示「N rows affected」。\n\n**Oracle 的差别：** Oracle 里 DML（INSERT / UPDATE / DELETE）要显式 `COMMIT` 才永久生效；而 **DDL（CREATE / ALTER / DROP）会自动提交**，不能 ROLLBACK。所以 `DROP TABLE` 之前一定要想清楚。\n\n### 忘记写 WHERE"
+  },
+  {
+   "type": "sql-lab",
+   "db": "db.sql",
+   "items": [
+    {
+     "title": "忘了写 WHERE（在事务里，最后 ROLLBACK）",
+     "example": "BEGIN;\nUPDATE inv_copy SET on_hand = 0;   -- 忘了写 WHERE\nSELECT changes() AS rows_affected,\n       (SELECT SUM(on_hand) FROM inv_copy) AS total_after_update;\nROLLBACK;",
+     "id": "6.5"
+    },
+    {
+     "title": "ROLLBACK 之后的库存合计",
+     "example": "SELECT SUM(on_hand) AS total_after_rollback FROM inv_copy;",
+     "id": "6.6"
+    }
+   ]
+  },
+  {
+   "type": "text",
+   "md": "**读结果：** 忘了 WHERE，8 行库存全被改成 0，影响行数 8 一眼就能看出不对。`ROLLBACK` 之后库存合计恢复为 930。**这是新手最常见、代价最大的错误**，所以先 SELECT 再改、看影响行数、有事务保护，缺一不可。生产环境没有「撤销」键，要靠备份和变更审批。\n\n### 约束：数据库帮你守规矩\n\n> **标准定义 · 约束 (constraint)**\n>\n> 数据库对表里数据设的规则：**主键 (PRIMARY KEY)** 唯一且非空，标识一行；**外键 (FOREIGN KEY)** 必须引用存在的主键；**唯一 (UNIQUE)** 不允许重复；**非空 (NOT NULL)**；**检查 (CHECK)** 值必须满足条件。违反约束的写入会被**拒绝并报错**。\n>\n> *English: Rules the database enforces on data; violating writes are rejected.*\n\n**白话版：「系统拒绝写入，通常不是系统坏了，是数据撞到了规则」。**"
+  },
+  {
+   "type": "sql-lab",
+   "db": "db.sql",
+   "items": [
+    {
+     "title": "插入重复的主键（这一句会报错）",
+     "example": "INSERT INTO customers VALUES (1, 'Duplicate Co', 'SG');",
+     "id": "6.7"
+    },
+    {
+     "title": "在事务里删除 OLD9，看行数，再 ROLLBACK",
+     "example": "BEGIN;\nDELETE FROM inv_copy WHERE sku = 'OLD9';\nSELECT COUNT(*) AS rows_after_delete FROM inv_copy;\nROLLBACK;",
+     "id": "6.8"
+    },
+    {
+     "title": "ROLLBACK 之后的行数",
+     "example": "SELECT COUNT(*) AS rows_after_rollback FROM inv_copy;",
+     "id": "6.9"
+    }
+   ]
+  },
+  {
+   "type": "text",
+   "md": "**读结果：** 往客户表插入已经存在的 `cust_id = 1`，数据库拒绝并报 `UNIQUE constraint failed`（主键重复）。在 Oracle 里对应的是 `ORA-00001: unique constraint violated`，SQL Server 是 `Violation of PRIMARY KEY constraint`（错误号 2627）。**读报错信息能直接告诉你哪条规则被违反**，这对排查「为什么这张单导入失败」很有用。再看删除：删掉 OLD9 之后行数减 1（8 行变 7 行），`ROLLBACK` 后恢复。注意我们的演示库**没有建外键**，所以订单 109 才能引用不存在的客户 9；有外键的库里这条订单会被拒绝。\n\n### 索引：让查询更快的「目录」\n\n> **标准定义 · 索引 (index)**\n>\n> 为某一列（或几列）建立的有序目录。按这一列查找时可以直接定位，不用扫描整张表。代价：占空间，写入时要多维护一份。\n>\n> *English: A sorted lookup structure on one or more columns that speeds up searches at the cost of extra storage and slower writes.*\n\n**白话版：「书后面的索引页：想找某个词，不用从头翻」。**"
+  },
+  {
+   "type": "sql-lab",
+   "db": "db.sql",
+   "items": [
+    {
+     "title": "没有索引：看查询计划",
+     "example": "DROP INDEX IF EXISTS idx_lines_sku;\nEXPLAIN QUERY PLAN\nSELECT * FROM order_lines WHERE sku = 'BP100';",
+     "id": "6.10"
+    },
+    {
+     "title": "建索引之后",
+     "example": "CREATE INDEX IF NOT EXISTS idx_lines_sku ON order_lines(sku);\nEXPLAIN QUERY PLAN\nSELECT * FROM order_lines WHERE sku = 'BP100';",
+     "id": "6.11"
+    },
+    {
+     "title": "对列套函数之后",
+     "example": "CREATE INDEX IF NOT EXISTS idx_lines_sku ON order_lines(sku);\nEXPLAIN QUERY PLAN\nSELECT * FROM order_lines WHERE substr(sku, 1, 2) = 'BP';",
+     "id": "6.12"
+    }
+   ]
+  },
+  {
+   "type": "text",
+   "md": "**读结果：** 看 `detail` 那一列：没有索引时是 `SCAN order_lines`，意思是扫描整张表；建了索引后变成 `SEARCH order_lines USING INDEX idx_lines_sku (sku=?)`，直接按索引定位。对列套上函数（`substr(sku, 1, 2)`）后又变回 `SCAN`，索引**失效**，数据库要对每一行先算函数。（`EXPLAIN QUERY PLAN` 是 SQLite 的写法，不同版本措辞略有不同；SQL Server 在 SSMS 里看「执行计划」，Oracle 用 `EXPLAIN PLAN FOR`。）**让索引失效的常见写法：对列套函数、`LIKE '%xxx'`（通配符在开头）、隐式类型转换（如文本列和数字比较）。** 这类写法叫非 **SARGable**，能改成「列保持原样、值去做计算」就改。\n\n**你不需要自己建索引**，但你可以对 IT 说：「这个查询按 `sku` 过滤，数据量大了很慢，是不是可以给 `sku` 加索引？」\n\n### 对照你的工作\n\n如果你的角色是 BA / 业务支持：**发现数据错误时，写清楚「要改哪几行、改成什么、依据是什么、影响多少行」，交给有权限的人（DBA 或系统管理员）按流程执行**，并保留修改前后的对账记录。这比自己直接改更安全，也更容易被审计接受。\n\n### 这一节你要带走的三句话\n\n1. **改数据前先用同样的 WHERE 写 SELECT，改完核对影响行数；事务让你能 ROLLBACK；Oracle 里 DDL 自动提交、不能回滚。**\n2. **约束是数据库的守门员：报错信息会告诉你哪条规则被违反（主键重复、外键不存在、不能为空）。**\n3. **索引像目录，加速查找但有代价；对列套函数、开头通配符会让索引失效；生产数据的修改要走变更流程。**"
   },
   {
    "type": "think",
@@ -100,7 +322,7 @@
   {
    "title": "SQLite 官方文档：SQL 语法与窗口函数",
    "url": "https://www.sqlite.org/lang.html",
-   "note": "本课程练习用的 SQLite 的语法说明；Oracle 的写法在第 8 节单独对照"
+   "note": "本课程练习用的 SQLite 的语法说明；Oracle 和 SQL Server 的写法在第 8 节对照"
   },
   {
    "title": "Oracle 官方文档：Database SQL Language Reference",

@@ -111,7 +111,7 @@ units.append({
 
 数据库**执行**的顺序和书写顺序不一样：**FROM → WHERE → GROUP BY → HAVING → SELECT → ORDER BY → LIMIT**。这解释了两个常见报错：
 
-- WHERE 里不能用 SELECT 里起的别名：执行 WHERE 时，SELECT 还没执行，别名还不存在
+- WHERE 里不能用 SELECT 里起的别名：执行 WHERE 时，SELECT 还没执行，别名还不存在（SQL Server、Oracle 会报错；SQLite 比较宽松会放行，但别依赖它）
 - 对汇总值（SUM、COUNT 的结果）筛选不能写在 WHERE，要写在 HAVING
 
 文字值用**单引号** `'Shipped'`；关键词大小写不敏感，大写只是习惯；一条语句用分号 `;` 结束。

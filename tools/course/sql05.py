@@ -1,59 +1,77 @@
 """sql-0 第 5 节：窗口函数"""
 from sqllib import *
 
-nb = Notebook()
-C_DB = nb.cell(SETUP_DATA)
-C_Q = nb.cell(SETUP_Q)
-
-C_OA = nb.cell('''
-# 先把「每张订单的金额」做成一段可复用的 CTE 文本，后面几个块都拼在它前面用
 OA = """WITH oa AS (
     SELECT o.order_id, o.cust_id, o.order_date,
            SUM(ol.qty * ol.unit_price) AS amount
-    FROM orders o JOIN order_lines ol ON ol.order_id = o.order_id
-    GROUP BY o.order_id)"""
-q(OA + " SELECT COUNT(*) AS n_orders, SUM(amount) AS total FROM oa")
-''')
+    FROM orders o
+    JOIN order_lines ol ON ol.order_id = o.order_id
+    GROUP BY o.order_id, o.cust_id, o.order_date
+)"""
 
-C_RANK = nb.cell('''
-q(OA + """
-  SELECT order_id, amount,
-         RANK()       OVER (ORDER BY amount DESC)               AS rnk,
-         DENSE_RANK() OVER (ORDER BY amount DESC)               AS dense,
-         ROW_NUMBER() OVER (ORDER BY amount DESC, order_id)     AS rn
-  FROM oa ORDER BY amount DESC, order_id LIMIT 6""")
-''')
+C_OA = lab(
+ ("订单金额 CTE", OA + """
+SELECT COUNT(*) AS n_orders, SUM(amount) AS total FROM oa;"""))
 
-C_LATEST = nb.cell('''
-q(OA + """, ranked AS (
-      SELECT oa.*, ROW_NUMBER() OVER (PARTITION BY cust_id ORDER BY order_date DESC) AS rn
-      FROM oa)
-  SELECT cust_id, order_id, order_date, amount FROM ranked WHERE rn = 1 ORDER BY cust_id""")
-''')
+C_RANK = lab(
+ ("RANK、DENSE_RANK、ROW_NUMBER", OA + """
+SELECT order_id, amount,
+       RANK()       OVER (ORDER BY amount DESC)           AS rnk,
+       DENSE_RANK() OVER (ORDER BY amount DESC)           AS dense,
+       ROW_NUMBER() OVER (ORDER BY amount DESC, order_id) AS rn
+FROM oa
+ORDER BY amount DESC, order_id
+LIMIT 6;"""))
 
-C_RUN = nb.cell('''
-q(OA + """
-  SELECT order_id, order_date, amount,
-         SUM(amount) OVER (ORDER BY order_date, order_id) AS running_total
-  FROM oa ORDER BY order_date, order_id LIMIT 5""")
-q(OA + """
-  SELECT cust_id, order_date, amount,
-         LAG(amount) OVER (PARTITION BY cust_id ORDER BY order_date) AS prev_amount
-  FROM oa WHERE cust_id IN (1, 2, 3) ORDER BY cust_id, order_date""")
-''')
+C_LATEST = lab(
+ ("每个客户最新的一张订单", OA + """,
+ranked AS (
+    SELECT oa.*,
+           ROW_NUMBER() OVER (PARTITION BY cust_id ORDER BY order_date DESC) AS rn
+    FROM oa
+)
+SELECT cust_id, order_id, order_date, amount
+FROM ranked
+WHERE rn = 1
+ORDER BY cust_id;"""))
 
-C_DEDUP = nb.cell('''
-db.execute("CREATE TABLE stg(order_id INT, sku TEXT, qty INT, loaded_at TEXT)")
-db.executemany("INSERT INTO stg VALUES (?,?,?,?)", [
-    (101, "BP100", 10, "09-01 08:00"), (101, "BP100", 12, "09-02 08:00"),
-    (102, "BP200", 20, "09-01 08:00")])
-print("同一个订单和 SKU 被加载了两次：")
-q("SELECT * FROM stg ORDER BY order_id, loaded_at")
-print("每组只保留最新加载的一条：")
-q("""SELECT order_id, sku, qty, loaded_at FROM (
-         SELECT stg.*, ROW_NUMBER() OVER (PARTITION BY order_id, sku ORDER BY loaded_at DESC) AS rn
-         FROM stg) WHERE rn = 1 ORDER BY order_id""")
-''')
+C_RUN = lab(
+ ("SUM OVER：累计金额", OA + """
+SELECT order_id, order_date, amount,
+       SUM(amount) OVER (ORDER BY order_date, order_id) AS running_total
+FROM oa
+ORDER BY order_date, order_id
+LIMIT 5;"""),
+ ("LAG：同一客户上一张订单的金额", OA + """
+SELECT cust_id, order_date, amount,
+       LAG(amount) OVER (PARTITION BY cust_id ORDER BY order_date) AS prev_amount
+FROM oa
+WHERE cust_id IN (1, 2, 3)
+ORDER BY cust_id, order_date;"""))
+
+C_DEDUP = lab(
+ ("建一张暂存表 stg：同一个订单和 SKU 被加载了两次", """DROP TABLE IF EXISTS stg;
+CREATE TABLE stg(order_id INT, sku TEXT, qty INT, loaded_at TEXT);
+INSERT INTO stg VALUES (101, 'BP100', 10, '09-01 08:00'),
+                       (101, 'BP100', 12, '09-02 08:00'),
+                       (102, 'BP200', 20, '09-01 08:00');
+SELECT * FROM stg ORDER BY order_id, loaded_at;"""),
+ ("每组只保留最新加载的一条", """SELECT order_id, sku, qty, loaded_at
+FROM (SELECT stg.*,
+             ROW_NUMBER() OVER (PARTITION BY order_id, sku ORDER BY loaded_at DESC) AS rn
+      FROM stg) AS t
+WHERE rn = 1
+ORDER BY order_id;"""))
+
+X_MAXQ = ex(5, "每个 SKU 数量最大的一行",
+ "每个 SKU 在订单明细里数量最大的那一行，返回 `order_id`、`sku`、`qty`。数量并列时取订单号小的那一行。",
+ """SELECT order_id, sku, qty
+FROM (SELECT order_id, sku, qty,
+             ROW_NUMBER() OVER (PARTITION BY sku ORDER BY qty DESC, order_id) AS rn
+      FROM order_lines) AS t
+WHERE rn = 1;""",
+ hint="ROW_NUMBER() OVER (PARTITION BY sku ORDER BY qty DESC, order_id)，放进子查询，外层筛 rn = 1。",
+ explain="每个 SKU 一行（共 6 个 SKU）。如果数量并列时想全部保留，改用 RANK 并筛 `= 1`。")
 
 unit = {
  "id": "u05",
@@ -73,8 +91,8 @@ unit = {
 
 GROUP BY 会把一组行压成一行。但很多业务问题要的是「**保留每一行，同时看到它在组里的位置或组的合计**」：每个客户最新的一张订单、金额排名第几、累计到今天一共多少、和上一次相比涨了多少。这些就是窗口函数。你做 Power BI 的 DAX（如 `RANKX`、时间智能）时思路是一样的。面试和 BA / 数据岗位的 SQL 题几乎必考。
 
-""" + C_DB + r"""
-""" + C_Q + r"""
+
+
 
 **本节安排（约 45 分钟）**：导读（2 分钟）→ OVER 的结构与排名（10 分钟）→ 取每组最新一条（10 分钟）→ 累计和上一行（10 分钟）→ 去重实战（8 分钟）→ 总结（5 分钟）。
 
@@ -90,33 +108,33 @@ GROUP BY 会把一组行压成一行。但很多业务问题要的是「**保留
 
 """ + C_OA + r"""
 
-**读输出：** 这是后面共用的「订单金额」CTE：9 张订单，总金额 6554。
+**读结果：** 「订单金额」CTE：9 张订单，总金额 6554。后面几个例子都以同一段 `WITH oa AS (…)` 开头：CTE 只在当前这一条语句里有效，下一条语句要用就得再写一遍。注意 `GROUP BY` 里写全了 `o.order_id, o.cust_id, o.order_date`：SELECT 里没被聚合的列都要写进 GROUP BY，否则 SQL Server 和 Oracle 会报错（SQLite 会放行）。
 
 ### 排名：RANK、DENSE_RANK、ROW_NUMBER
 
 """ + C_RANK + r"""
 
-**读输出：** 订单 105 和 106 金额都是 900，并列。**`RANK`** 并列后跳号：1、2、3、3、5、6；**`DENSE_RANK`** 并列后不跳号：1、2、3、3、4、5；**`ROW_NUMBER`** 不管并列，永远是 1、2、3、4、5、6（并列的谁在前由额外的排序决定，这里加了 `order_id`）。**要「每组只取一行」就用 ROW_NUMBER，因为它保证唯一。**
+**读结果：** 订单 105 和 106 金额都是 900，并列。**`RANK`** 并列后跳号：1、2、3、3、5、6；**`DENSE_RANK`** 并列后不跳号：1、2、3、3、4、5；**`ROW_NUMBER`** 不管并列，永远是 1、2、3、4、5、6（并列的谁在前由额外的排序决定，这里加了 `order_id`）。**要「每组只取一行」就用 ROW_NUMBER，因为它保证唯一。**
 
 ### 取每组最新一条
 
 """ + C_LATEST + r"""
 
-**读输出：** 每个客户最新的一张订单：客户 1 是 102（09-03），客户 2 是 108，客户 3 是 105 ……写法是固定套路：**内层用 `ROW_NUMBER() OVER (PARTITION BY 分组列 ORDER BY 日期 DESC)` 编号，外层筛 `rn = 1`。** 窗口函数的结果不能直接写在同一层的 WHERE 里（WHERE 比 SELECT 先执行），所以要套一层。
+**读结果：** 每个客户最新的一张订单：客户 1 是 102（09-03），客户 2 是 108，客户 3 是 105 ……写法是固定套路：**内层用 `ROW_NUMBER() OVER (PARTITION BY 分组列 ORDER BY 日期 DESC)` 编号，外层筛 `rn = 1`。** 窗口函数的结果不能直接写在同一层的 WHERE 里（WHERE 比 SELECT 先执行），所以要套一层。
 
 ### 累计和上一行
 
 """ + C_RUN + r"""
 
-**读输出：** 第一条累计：1000 → 1800 → 2150 → 2948 → 3848，每行是「截止这一行的合计」。第二条 `LAG(amount)` 取**同一客户上一张订单**的金额，客户 1 的第一张订单没有上一张，所以是 `NULL`；第二张订单（800）旁边是上一张的 1000，可以直接算差值。`LEAD` 则取下一行。
+**读结果：** 第一条累计：1000 → 1800 → 2150 → 2948 → 3848，每行是「截止这一行的合计」。第二条 `LAG(amount)` 取**同一客户上一张订单**的金额，客户 1 的第一张订单没有上一张，所以是 `NULL`；第二张订单（800）旁边是上一张的 1000，可以直接算差值。`LEAD` 则取下一行。
 
 ### 实战：去重，保留最新加载的一条
 
-BAU 里很常见：数据重复加载，同一个订单和 SKU 有两条，只有最新的是对的。
+BAU 里很常见：数据重复加载，同一个订单和 SKU 有两条，只有最新的是对的。第一个例子先建一张暂存表 `stg` 放进三行（`DROP TABLE IF EXISTS` 让它可以重复运行）。
 
 """ + C_DEDUP + r"""
 
-**读输出：** 订单 101 的 BP100 被加载了两次（数量 10 和 12），按加载时间倒序编号，保留 `rn = 1`，也就是更新的那条（12）。**注意：这个查询只是「选出」要保留的行，没有删除任何数据。** 真要清理数据前，要先和负责人确认「哪一条才是对的」。
+**读结果：** 订单 101 的 BP100 被加载了两次（数量 10 和 12），按加载时间倒序编号，保留 `rn = 1`，也就是更新的那条（12）。**注意：这个查询只是「选出」要保留的行，没有删除任何数据。** 真要清理数据前，要先和负责人确认「哪一条才是对的」。
 
 ### 对照你的工作
 
@@ -128,9 +146,7 @@ BAU 里很常见：数据重复加载，同一个订单和 SKU 有两条，只�
 2. **RANK 并列跳号，DENSE_RANK 并列不跳号，ROW_NUMBER 永远唯一；取每组最新一条用 ROW_NUMBER 加 `rn = 1`。**
 3. **窗口函数的结果要套一层才能在 WHERE 里筛选；SUM OVER 做累计，LAG 取上一行。**
 """),
-  THINK("**（实践）** 写一条查询：每个 SKU 在订单明细里数量最大的那一行（订单号、SKU、数量）。提示：ROW_NUMBER。", r"""
-`SELECT order_id, sku, qty FROM (SELECT order_id, sku, qty, ROW_NUMBER() OVER (PARTITION BY sku ORDER BY qty DESC, order_id) AS rn FROM order_lines) WHERE rn = 1`。每个 SKU 一行（共 6 个 SKU）。如果数量并列时想全部保留，改用 RANK 并筛 `= 1`。
-"""),
+  T(r"""### 练一练""" + X_MAXQ),
   THINK("**（概念辨析）** 为什么不能写 `WHERE ROW_NUMBER() OVER (...) = 1`？", r"""
 因为 WHERE 在逻辑上先于 SELECT 执行，窗口函数的结果在 SELECT 阶段才产生，WHERE 里还不存在。解决办法是把窗口函数放进子查询或 CTE，外层再筛。Oracle 和 SQLite 都是这个规则。
 """),
@@ -177,4 +193,4 @@ BAU 里很常见：数据重复加载，同一个订单和 SKU 有两条，只�
 retarget(unit, [1, 0, 3, 2, 0])
 
 if __name__ == '__main__':
-    dump(unit, "sql-0", "u05-window.json", n_questions=5)
+    save(unit, "u05-window.json")

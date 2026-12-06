@@ -1,8 +1,9 @@
 /* SQL 练习块（block type = 'sql-lab'）：浏览器里的 SQLite（sql.js，从 jsDelivr 加载），手机上也能写 SQL、运行、自动判对错。
    块的字段：
      db     —— 建表 + 数据的 SQL 文件名（相对课程目录，如 "db.sql"）
-     case   —— 可选，case study 的说明：{title, story, tables:[{name, desc, cols:[[列名, 说明], …]}]}，每张表自动显示前 3 行
-     items  —— 题目 / 示例：{id, title, zh, level, concept, q, qzh, hint, answer, ordered, ss, example}
+     case   —— 可选，case study 的说明：{title, story, tables:[{name, desc, cols:[[列名, 说明], …]}], collapsed}，每张表自动显示前 3 行；collapsed 为真时默认收起
+     items  —— 题目 / 示例：{id, title, zh, level, concept, q, qzh, hint, answer, explain, ordered, ss, example, setup}，可以为空（只放表说明）
+               setup：可选，练习题要用到的临时表（DROP / CREATE / INSERT，要能重复运行），运行和判题前先在两个库里各执行一次
                有 answer 的是练习题（可「检查」）；只有 example 的是示例（预先填好、进页面自动运行一次）
    文字里 {{表名}} 显示成表名样式，`列名` 显示成代码样式。
    草稿和做对的记录只存在本机浏览器（localStorage），不写 Firebase；学完一节仍然点页面底部的「学完了」。 */
@@ -36,6 +37,7 @@ async function loadSeed(url){
 }
 
 const LEVEL_ZH = {Easy:'易', Medium:'中', Hard:'难'};
+let MD = s => escapeHTML(s);          // sqlLabHTML 调用时换成页面的 Markdown 渲染
 const mark = s => String(s||'').replace(/\{\{(\w+)\}\}/g, '<span class="sl-tn">$1</span>');
 
 const store = {
@@ -44,7 +46,7 @@ const store = {
 };
 
 function caseHTML(c, md){
-  return `<details class="sl-case" open>
+  return `<details class="sl-case"${c.collapsed ? '' : ' open'}>
     <summary><span class="sl-case-title">${escapeHTML(c.title)}</span><span class="sl-case-sub">表和样例数据 · tables &amp; sample rows</span></summary>
     <div class="sl-story">${md(mark(c.story))}</div>
     <div class="sl-legend"><span class="sl-tn">table_name</span> = 表名 table · <code>column_name</code> = 列名 column</div>
@@ -81,6 +83,7 @@ function itemHTML(it, k, md){
 }
 
 export function sqlLabHTML(b, md){
+  MD = md;
   const n = b.items.filter(it=>it.answer).length;
   return `<div class="sqllab">
     ${b.case ? caseHTML(b.case, md) : ''}
@@ -113,6 +116,11 @@ export function judge(mine, ref, ordered){
   const sa = norm(mine, false), sb = norm(ref, false);
   if(sa.every((x,i)=> x === sb[i])) return {ok:false, msg:'行都对，但顺序不对：检查 ORDER BY'};
   return {ok:false, msg:'行数对了，但有些值不一样：检查筛选条件（比如 status）、JOIN 和四舍五入'};
+}
+
+function refResult(c, it){
+  if(it.setup) c.ref.exec(it.setup);
+  return lastResult(c.ref, it.answer);
 }
 
 export function wireSqlLab(root, course, unit){
@@ -155,11 +163,13 @@ export function wireSqlLab(root, course, unit){
       save(el, it, {draft: el.querySelector('.sl-ed').value});
       if(!sql){ msg(el, '先写一条 SQL', 'bad'); return null; }
       try{
+        if(it.setup) c.user.exec(it.setup);
         const r = lastResult(c.user, sql);
         el.querySelector('.sl-res').innerHTML = tableHTML(r);
         msg(el, '');
         return r;
       }catch(e){
+        try{ c.user.exec('ROLLBACK'); }catch(_){}     // 语句中途报错时，撤销没结束的事务，免得之后的 BEGIN 报错
         el.querySelector('.sl-res').innerHTML = '';
         msg(el, '报错 Error：' + e.message, 'bad');
         return null;
@@ -183,18 +193,18 @@ export function wireSqlLab(root, course, unit){
       else if(btn.classList.contains('sl-hint')){
         extra.innerHTML = `<div class="sl-note"><b>提示 Hint：</b>${escapeHTML(it.hint||'')}</div>${it.ss?`<div class="sl-note sl-ss"><b>SQL Server：</b>${escapeHTML(it.ss)}</div>`:''}`;
       }else if(btn.classList.contains('sl-ans')){
-        extra.innerHTML = `<div class="sl-cap">参考答案 Reference answer（SQLite 写法）</div><pre><code>${escapeHTML(it.answer)}</code></pre>${it.ss?`<div class="sl-note sl-ss"><b>SQL Server：</b>${escapeHTML(it.ss)}</div>`:''}<button type="button" class="btn-ghost sl-load">把答案放进编辑框</button>`;
+        extra.innerHTML = `<div class="sl-cap">参考答案 Reference answer（SQLite 写法）</div><pre><code>${escapeHTML(it.answer)}</code></pre>${it.explain?`<div class="sl-note">${MD(it.explain)}</div>`:''}${it.ss?`<div class="sl-note sl-ss"><b>SQL Server：</b>${escapeHTML(it.ss)}</div>`:''}<button type="button" class="btn-ghost sl-load">把答案放进编辑框</button>`;
       }else if(btn.classList.contains('sl-load')){
         el.querySelector('.sl-ed').value = it.answer; save(el, it, {draft: it.answer});
       }else if(btn.classList.contains('sl-check')){
         const r = run(el, it); if(!r) return;
-        const v = judge(r, lastResult(ctx().ref, it.answer), !!it.ordered);
+        const v = judge(r, refResult(ctx(), it), !!it.ordered);
         msg(el, v.msg, v.ok ? 'ok' : 'bad');
         if(v.ok){
           save(el, it, {ok:true});
           el.querySelector('.sl-ok').hidden = false;
           tally();
-          if(it.ss) extra.innerHTML = `<div class="sl-note sl-ss"><b>SQL Server：</b>${escapeHTML(it.ss)}</div>`;
+          extra.innerHTML = `${it.explain?`<div class="sl-note">${MD(it.explain)}</div>`:''}${it.ss?`<div class="sl-note sl-ss"><b>SQL Server：</b>${escapeHTML(it.ss)}</div>`:''}`;
         }
       }
     });
@@ -233,7 +243,8 @@ export function wireSqlLab(root, course, unit){
       items.forEach(el=>{
         const it = b.items[+el.dataset.k];
         if(it.answer){
-          const r = lastResult(c.ref, it.answer);
+          let r;
+          try{ r = refResult(c, it); }catch(e){ el.querySelector('.sl-exp-body').textContent = '（参考答案运行出错：' + e.message + '）'; return; }
           el.querySelector('.sl-exp-body').innerHTML =
             `<div class="sl-cnt">共 ${r.values.length} 行，显示前 2 行 · ${it.ordered?'顺序要一致 order matters':'顺序不限 any order'}</div>` +
             tableHTML({columns:r.columns, values:r.values.slice(0,2)}).replace(/^<div class="sl-cnt">.*?<\/div>/, '');

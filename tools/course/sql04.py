@@ -1,52 +1,56 @@
 """sql-0 第 4 节：子查询、CTE、集合运算"""
 from sqllib import *
 
-nb = Notebook()
-C_DB = nb.cell(SETUP_DATA)
-C_Q = nb.cell(SETUP_Q)
+C_SUB = lab(
+ ("买过 BP100 的客户（IN 子查询）", """SELECT name FROM customers
+WHERE cust_id IN (SELECT o.cust_id FROM orders o
+                  JOIN order_lines ol ON ol.order_id = o.order_id
+                  WHERE ol.sku = 'BP100')
+ORDER BY name;"""),
+ ("单价高于平均单价的订单行数（标量子查询）", """SELECT COUNT(*) AS n
+FROM order_lines
+WHERE unit_price > (SELECT AVG(unit_price) FROM order_lines);"""))
 
-C_SUB = nb.cell('''
-print("买过 BP100 的客户（IN 子查询）：")
-q("""SELECT name FROM customers
-     WHERE cust_id IN (SELECT o.cust_id FROM orders o
-                       JOIN order_lines ol ON ol.order_id = o.order_id
-                       WHERE ol.sku = 'BP100')
-     ORDER BY name""")
-print("单价高于平均单价的订单行数：")
-q("SELECT COUNT(*) AS n FROM order_lines WHERE unit_price > (SELECT AVG(unit_price) FROM order_lines)")
-''')
+C_NOTIN = lab(
+ ("NOT IN：子查询结果里混进一个 NULL", """SELECT cust_id, name FROM customers
+WHERE cust_id NOT IN (SELECT cust_id FROM orders
+                      UNION ALL SELECT NULL);"""),
+ ("NOT EXISTS：同样的数据", """SELECT c.cust_id, c.name FROM customers c
+WHERE NOT EXISTS (SELECT 1
+                  FROM (SELECT cust_id FROM orders UNION ALL SELECT NULL) AS o
+                  WHERE o.cust_id = c.cust_id);"""))
 
-C_NOTIN = nb.cell('''
-db.execute("INSERT INTO orders VALUES (110, NULL, '2026-09-28', 'OPEN')")   # 一张客户为空的订单
-print("NOT IN（子查询结果里有 NULL）：")
-q("SELECT cust_id, name FROM customers WHERE cust_id NOT IN (SELECT cust_id FROM orders)")
-print("NOT EXISTS：")
-q("""SELECT c.cust_id, c.name FROM customers c
-     WHERE NOT EXISTS (SELECT 1 FROM orders o WHERE o.cust_id = c.cust_id)""")
-db.rollback()    # 撤销刚才插入的那一行
-''')
+C_CTE = lab(
+ ("CTE：先算每张订单金额，再筛 >= 1000", """WITH order_amt AS (
+    SELECT order_id, SUM(qty * unit_price) AS amount
+    FROM order_lines
+    GROUP BY order_id
+)
+SELECT o.order_id, o.status, a.amount
+FROM orders o
+JOIN order_amt a ON a.order_id = o.order_id
+WHERE a.amount >= 1000
+ORDER BY a.amount DESC;"""))
 
-C_CTE = nb.cell('''
-q("""WITH order_amt AS (
-         SELECT order_id, SUM(qty * unit_price) AS amount
-         FROM order_lines GROUP BY order_id
-     )
-     SELECT o.order_id, o.status, a.amount
-     FROM orders o JOIN order_amt a ON a.order_id = o.order_id
-     WHERE a.amount >= 1000
-     ORDER BY a.amount DESC""")
-''')
+C_SET = lab(
+ ("UNION ALL：直接拼接", """SELECT COUNT(*) AS rows_all FROM
+  (SELECT sku FROM order_lines UNION ALL SELECT sku FROM inventory) AS t;"""),
+ ("UNION：去重", """SELECT COUNT(*) AS rows_distinct FROM
+  (SELECT sku FROM order_lines UNION SELECT sku FROM inventory) AS t;"""),
+ ("EXCEPT：卖过但产品表里没有", """SELECT sku FROM order_lines
+EXCEPT
+SELECT sku FROM products;"""),
+ ("EXCEPT：产品表里有但从没卖过", """SELECT sku FROM products
+EXCEPT
+SELECT sku FROM order_lines;"""))
 
-C_SET = nb.cell('''
-q("""SELECT COUNT(*) AS rows_all FROM
-     (SELECT sku FROM order_lines UNION ALL SELECT sku FROM inventory)""")
-q("""SELECT COUNT(*) AS rows_distinct FROM
-     (SELECT sku FROM order_lines UNION SELECT sku FROM inventory)""")
-print("卖过但产品表里没有（Oracle 里 EXCEPT 叫 MINUS）：")
-q("SELECT sku FROM order_lines EXCEPT SELECT sku FROM products")
-print("产品表里有但从没卖过：")
-q("SELECT sku FROM products EXCEPT SELECT sku FROM order_lines")
-''')
+X_NE = ex(4, "SKU 不在产品表里的订单",
+ "用 `NOT EXISTS` 找出订单明细里 SKU 不在产品表里的订单号，返回 `order_id`（每张订单一行）。",
+ """SELECT DISTINCT ol.order_id
+FROM order_lines ol
+WHERE NOT EXISTS (SELECT 1 FROM products p WHERE p.sku = ol.sku);""",
+ hint="外层查 order_lines，NOT EXISTS 里查 products，用 p.sku = ol.sku 关联；DISTINCT 去掉同一订单的重复。",
+ explain="结果是 108 号订单。和第 3 节用 LEFT JOIN … IS NULL 的写法结果相同，选哪种看哪种更好读。")
 
 unit = {
  "id": "u04",
@@ -66,8 +70,8 @@ unit = {
 
 真实工作里你很少写一条简单的查询，更多是**读别人留下的长 SQL**，里面一层套一层。这一节教你读和写这些结构：子查询、CTE，以及把两个结果相减、相加的集合运算。接手 BAU 工作时，看懂旧查询比写新查询更常见。
 
-""" + C_DB + r"""
-""" + C_Q + r"""
+
+
 
 **本节安排（约 40 分钟）**：导读（2 分钟）→ 子查询（10 分钟）→ NOT IN 陷阱（8 分钟）→ CTE（8 分钟）→ 集合运算（8 分钟）→ 总结（4 分钟）。
 
@@ -83,13 +87,13 @@ unit = {
 
 """ + C_SUB + r"""
 
-**读输出：** 买过 BP100 的客户是 Alpha Pharmacy、Echo Health、Gamma Trading（客户 9 不在客户表里，所以名字查不到）。第二条：括号里先算出平均单价（39.25），外层再数单价高于它的行，共 8 行。**读嵌套查询的办法：从最里面的括号开始，一层层往外读。**
+**读结果：** 买过 BP100 的客户是 Alpha Pharmacy、Echo Health、Gamma Trading（客户 9 不在客户表里，所以名字查不到）。第二条：括号里先算出平均单价（39.25），外层再数单价高于它的行，共 8 行。**读嵌套查询的办法：从最里面的括号开始，一层层往外读。**
 
 ### NOT IN 遇到 NULL：最危险的陷阱
 
 """ + C_NOTIN + r"""
 
-**读输出：** 我们临时插入了一张 `cust_id` 为 NULL 的订单。`NOT IN` 版本**一行都没返回**，应该返回的客户 6 不见了；`NOT EXISTS` 版本正确返回了客户 6。原因：`x NOT IN (1,2,NULL)` 展开后包含 `x <> NULL`，结果是未知，整条判断永远不为真。**规则：子查询的列可能有 NULL 时，不要用 NOT IN，用 NOT EXISTS 或 LEFT JOIN … IS NULL。** 最后的 `rollback()` 撤销了临时插入，数据库回到原样（第 6 节讲事务）。
+**读结果：** 两个例子都在订单的客户编号里用 `UNION ALL SELECT NULL` 混进一个空值，模拟「有一张订单的客户为空」。`NOT IN` 版本**一行都没返回**，应该返回的客户 6 不见了；`NOT EXISTS` 版本正确返回了客户 6。原因：`x NOT IN (1,2,NULL)` 展开后包含 `x <> NULL`，结果是未知，整条判断永远不为真。**规则：子查询的列可能有 NULL 时，不要用 NOT IN，用 NOT EXISTS 或 LEFT JOIN … IS NULL。** 把两个例子里的 `UNION ALL SELECT NULL` 删掉再运行，`NOT IN` 就正常返回客户 6 了。
 
 ### CTE：把长查询拆成步骤
 
@@ -103,16 +107,16 @@ unit = {
 
 """ + C_CTE + r"""
 
-**读输出：** 第一步 `order_amt` 算出每张订单的金额；第二步把订单表和它连起来，只保留金额 >= 1000 的：107 号（1350）和 101 号（1000）。同样的事用子查询也能写，但 CTE 把「先算什么、后算什么」摊开了，**调试时可以单独运行 CTE 里的那一段看中间结果。**
+**读结果：** 第一步 `order_amt` 算出每张订单的金额；第二步把订单表和它连起来，只保留金额 >= 1000 的：107 号（1350）和 101 号（1000）。同样的事用子查询也能写，但 CTE 把「先算什么、后算什么」摊开了，**调试时可以单独运行 CTE 里的那一段看中间结果。**
 
 ### 集合运算：两个结果相加、相减
 
 """ + C_SET + r"""
 
-**读输出：**
+**读结果：**
 
 - `UNION ALL` 直接拼接，不去重：订单明细的 14 行加库存的 8 行，共 **22** 行。`UNION` 会去重，只剩 **7** 个不同的 SKU。**能用 UNION ALL 就用 UNION ALL**，去重要排序，更慢，而且会悄悄吃掉你想保留的重复行。
-- `EXCEPT`（Oracle 叫 `MINUS`）是「左边有、右边没有」：卖过但产品表里没有的是 `XX99`；产品表里有但从没卖过的是 `OLD9`。第 3 节的孤儿查询也可以这样写，**用来做两边对比很方便。**
+- `EXCEPT`（Oracle 叫 `MINUS`，SQL Server 也叫 `EXCEPT`）是「左边有、右边没有」：卖过但产品表里没有的是 `XX99`；产品表里有但从没卖过的是 `OLD9`。第 3 节的孤儿查询也可以这样写，**用来做两边对比很方便。**
 - 另有 `INTERSECT`（两边都有）。使用集合运算时，两边的列数和类型要一致。
 
 ### 对照你的工作
@@ -125,9 +129,7 @@ unit = {
 2. **NOT IN 遇到 NULL 会一行都不返回，改用 NOT EXISTS 或 LEFT JOIN … IS NULL。**
 3. **UNION 去重、UNION ALL 不去重（优先用后者）；EXCEPT / MINUS 用来找「左边有右边没有」的差异。**
 """),
-  THINK("**（实践）** 用 `NOT EXISTS` 写一条查询：找出订单明细里 SKU 不在产品表里的订单号。", r"""
-`SELECT DISTINCT ol.order_id FROM order_lines ol WHERE NOT EXISTS (SELECT 1 FROM products p WHERE p.sku = ol.sku)`。结果是 108 号订单。和第 3 节用 LEFT JOIN 的写法结果相同，选哪种看哪种更好读。
-"""),
+  T(r"""### 练一练""" + X_NE),
   THINK("**（概念辨析）** `UNION` 和 `UNION ALL` 什么时候结果行数不同？为什么要优先用 UNION ALL？", r"""
 当两边结果有重复行，或同一边内部有重复行时，UNION 会去重，行数更少。UNION ALL 不去重也不排序，更快，并且保留所有行。只有确实需要去重时才用 UNION，否则可能把应该保留的重复数据悄悄去掉。
 """),
@@ -174,4 +176,4 @@ unit = {
 retarget(unit, [2, 0, 3, 1, 2])
 
 if __name__ == '__main__':
-    dump(unit, "sql-0", "u04-subquery-cte.json", n_questions=5)
+    save(unit, "u04-subquery-cte.json")

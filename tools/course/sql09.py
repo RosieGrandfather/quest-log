@@ -1,85 +1,98 @@
 """sql-0 第 9 节：面试实战（上）经典题"""
 from sqllib import *
 
-nb = Notebook()
-C_DB = nb.cell(SETUP_DATA)
-C_Q = nb.cell(SETUP_Q)
-
-C_OA = nb.cell('''
 OA = """WITH oa AS (
     SELECT o.order_id, o.cust_id, o.order_date, SUM(ol.qty * ol.unit_price) AS amount
-    FROM orders o JOIN order_lines ol ON ol.order_id = o.order_id
-    GROUP BY o.order_id)"""
-def nth_highest(n):
-    q(OA + f"""
-      SELECT MAX(amount) AS nth_highest FROM (
-          SELECT amount, DENSE_RANK() OVER (ORDER BY amount DESC) AS r FROM oa) WHERE r = {n}""")
-nth_highest(2)
-nth_highest(10)
-''')
+    FROM orders o
+    JOIN order_lines ol ON ol.order_id = o.order_id
+    GROUP BY o.order_id, o.cust_id, o.order_date
+)"""
+def nth(n):
+    return OA + f"""
+SELECT MAX(amount) AS nth_highest
+FROM (SELECT amount, DENSE_RANK() OVER (ORDER BY amount DESC) AS r
+      FROM oa) AS t
+WHERE r = {n};"""
 
-C_TOPN = nb.cell('''
-q("""SELECT category, sku, total_qty FROM (
-         SELECT p.category, p.sku, SUM(ol.qty) AS total_qty,
-                ROW_NUMBER() OVER (PARTITION BY p.category ORDER BY SUM(ol.qty) DESC) AS rn
-         FROM order_lines ol JOIN products p ON p.sku = ol.sku
-         GROUP BY p.category, p.sku)
-     WHERE rn <= 2 ORDER BY category, rn""")
-''')
+C_OA = lab(("第 2 高的订单金额", nth(2)), ("第 10 高（不存在，返回 NULL）", nth(10)))
 
-C_BOTH = nb.cell('''
-def bought_both(extra=""):
-    q(f"""SELECT c.cust_id, c.name
-          FROM orders o
-          JOIN customers c    ON c.cust_id = o.cust_id
-          JOIN order_lines ol ON ol.order_id = o.order_id
-          WHERE ol.sku IN ('BP100', 'TH10') {extra}
-          GROUP BY c.cust_id, c.name
-          HAVING COUNT(DISTINCT ol.sku) = 2""")
-print("含已取消订单：")
-bought_both()
-print("不含已取消订单：")
-bought_both("AND o.status <> 'CANCELLED'")
-''')
+C_TOPN = lab(
+ ("每个类别销量前 2 的 SKU", """SELECT category, sku, total_qty
+FROM (SELECT p.category, p.sku, SUM(ol.qty) AS total_qty,
+             ROW_NUMBER() OVER (PARTITION BY p.category ORDER BY SUM(ol.qty) DESC) AS rn
+      FROM order_lines ol
+      JOIN products p ON p.sku = ol.sku
+      GROUP BY p.category, p.sku) AS t
+WHERE rn <= 2
+ORDER BY category, rn;"""))
 
-C_PARETO = nb.cell('''
-q("""WITH r AS (SELECT sku, SUM(qty * unit_price) AS rev FROM order_lines GROUP BY sku),
+BOTH = """SELECT c.cust_id, c.name
+FROM orders o
+JOIN customers c    ON c.cust_id   = o.cust_id
+JOIN order_lines ol ON ol.order_id = o.order_id
+WHERE ol.sku IN ('BP100', 'TH10'){extra}
+GROUP BY c.cust_id, c.name
+HAVING COUNT(DISTINCT ol.sku) = 2;"""
+C_BOTH = lab(("含已取消订单", BOTH.format(extra="")),
+             ("不含已取消订单", BOTH.format(extra="\n  AND o.status <> 'CANCELLED'")))
+
+C_PARETO = lab(
+ ("帕累托：累计占比和 A / B 分类", """WITH r AS (SELECT sku, SUM(qty * unit_price) AS rev FROM order_lines GROUP BY sku),
      c AS (SELECT sku, rev,
                   SUM(rev) OVER (ORDER BY rev DESC ROWS UNBOUNDED PRECEDING) AS cum_rev,
                   SUM(rev) OVER () AS total_rev
            FROM r)
-     SELECT sku, rev, ROUND(100.0 * cum_rev / total_rev, 1) AS cum_pct,
-            CASE WHEN (cum_rev - rev) * 1.0 / total_rev < 0.8 THEN 'A' ELSE 'B' END AS cls
-     FROM c ORDER BY rev DESC""")
-''')
+SELECT sku, rev,
+       ROUND(100.0 * cum_rev / total_rev, 1) AS cum_pct,
+       CASE WHEN (cum_rev - rev) * 1.0 / total_rev < 0.8 THEN 'A' ELSE 'B' END AS cls
+FROM c
+ORDER BY rev DESC;"""))
 
-C_RATE = nb.cell('''
-q("""SELECT COALESCE(c.country, '(unknown)') AS country,
-            COUNT(*) AS n_orders,
-            ROUND(100.0 * AVG(CASE WHEN o.status = 'CANCELLED' THEN 1.0 ELSE 0 END), 1) AS cancel_pct
-     FROM orders o LEFT JOIN customers c ON c.cust_id = o.cust_id
-     GROUP BY COALESCE(c.country, '(unknown)')
-     ORDER BY country""")
-''')
+C_RATE = lab(
+ ("每个国家的订单取消率", """SELECT COALESCE(c.country, '(unknown)') AS country,
+       COUNT(*) AS n_orders,
+       ROUND(100.0 * AVG(CASE WHEN o.status = 'CANCELLED' THEN 1.0 ELSE 0 END), 1) AS cancel_pct
+FROM orders o
+LEFT JOIN customers c ON c.cust_id = o.cust_id
+GROUP BY COALESCE(c.country, '(unknown)')
+ORDER BY country;"""))
 
-C_GAP = nb.cell('''
-q("""SELECT cust_id, order_id, order_date, gap_days FROM (
-         SELECT cust_id, order_id, order_date,
-                CAST(julianday(order_date) - julianday(
-                     LAG(order_date) OVER (PARTITION BY cust_id ORDER BY order_date)) AS INT) AS gap_days
-         FROM orders)
-     WHERE gap_days > 7""")
-''')
+C_GAP = lab(
+ ("相邻两次下单间隔超过 7 天", """SELECT cust_id, order_id, order_date, gap_days
+FROM (SELECT cust_id, order_id, order_date,
+             CAST(julianday(order_date) - julianday(
+                  LAG(order_date) OVER (PARTITION BY cust_id ORDER BY order_date)) AS INT) AS gap_days
+      FROM orders) AS t
+WHERE gap_days > 7;"""))
 
-C_DEL = nb.cell('''
-db.execute("CREATE TABLE stg(order_id INT, sku TEXT, qty INT)")
-db.executemany("INSERT INTO stg VALUES (?,?,?)", [(101,"BP100",10),(101,"BP100",10),(102,"BP200",20),(102,"BP200",20),(102,"BP200",20)])
-cur = db.execute("""DELETE FROM stg WHERE rowid NOT IN (
-                        SELECT MIN(rowid) FROM stg GROUP BY order_id, sku)""")
-print("删除行数:", cur.rowcount)
-q("SELECT * FROM stg ORDER BY order_id")
-db.rollback()
-''')
+C_DEL = lab(
+ ("建一张有重复的暂存表 stg", """DROP TABLE IF EXISTS stg;
+CREATE TABLE stg(order_id INT, sku TEXT, qty INT);
+INSERT INTO stg VALUES (101, 'BP100', 10), (101, 'BP100', 10),
+                       (102, 'BP200', 20), (102, 'BP200', 20), (102, 'BP200', 20);
+SELECT * FROM stg ORDER BY order_id;"""),
+ ("每组只留一条，其余删掉", """DELETE FROM stg
+WHERE rowid NOT IN (SELECT MIN(rowid) FROM stg GROUP BY order_id, sku);
+SELECT changes() AS rows_deleted;"""),
+ ("删除之后", """SELECT * FROM stg ORDER BY order_id;"""))
+
+X_LATEST = ex("9a", "每个客户最近一张订单的金额",
+ "返回每个客户最近一张订单的 `cust_id`、`order_id`、`amount`（金额 = 明细 `qty * unit_price` 之和）。",
+ OA + """,
+r AS (SELECT oa.*,
+             ROW_NUMBER() OVER (PARTITION BY cust_id ORDER BY order_date DESC) AS rn
+      FROM oa)
+SELECT cust_id, order_id, amount FROM r WHERE rn = 1;""",
+ hint="先用 CTE 算出每张订单的金额，再 ROW_NUMBER() OVER (PARTITION BY cust_id ORDER BY order_date DESC)，取 rn = 1。")
+X_TOP = ex("9b", "每个客户金额最高的订单",
+ "返回每个客户金额最高的那张订单：`cust_id`、`order_id`、`amount`。",
+ OA + """,
+r AS (SELECT oa.*,
+             ROW_NUMBER() OVER (PARTITION BY cust_id ORDER BY amount DESC) AS rn
+      FROM oa)
+SELECT cust_id, order_id, amount FROM r WHERE rn = 1;""",
+ hint="和上一题只差 OVER 里的 ORDER BY。",
+ explain="两题的区别只在 `ORDER BY` 的列（日期还是金额）。如果日期或金额并列时要保留所有并列的订单，把 `ROW_NUMBER` 换成 `RANK`。")
 
 unit = {
  "id": "u09",
@@ -100,8 +113,8 @@ SQL 面试几乎都是在白板、共享文档或在线编辑器里**现场写�
 
 > **说明：** 这些题型是 SQL 面试里的常见类型，来自对常见面试题的整理，不是某家公司的真题，也没有查到新加坡公司具体考什么；有的比基础题难，超出前面的内容也是有意的。
 
-""" + C_DB + r"""
-""" + C_Q + r"""
+
+
 
 **本节安排（约 50 分钟）**：导读与答题流程（5 分钟）→ 七道题各约 6 分钟（42 分钟）→ 总结（3 分钟）。**建议做法：每道题先看题目，自己在练习里写一遍，再看我的解法。**
 
@@ -122,7 +135,7 @@ SQL 面试几乎都是在白板、共享文档或在线编辑器里**现场写�
 
 """ + C_OA + r"""
 
-**读输出：** 先用 `DENSE_RANK` 给金额排名（并列不跳号），再取排名为 N 的值。第 2 高是 1000（订单 101）。**为什么外面套 `MAX`：** 子查询没有匹配行时返回的是「零行」，而面试要求返回 NULL；聚合函数在零行时返回 NULL，这是个小技巧（第 10 高就返回了 `NULL`）。**为什么用 `DENSE_RANK`：** 如果用 `RANK`，两个并列第 3 之后就没有「第 4」了；如果用 `ROW_NUMBER`，并列的值会被当成不同名次。**别的写法：** `SELECT DISTINCT amount FROM oa ORDER BY amount DESC LIMIT 1 OFFSET 1`（Oracle 用 `OFFSET 1 ROWS FETCH NEXT 1 ROWS ONLY`），但没有结果时返回零行而不是 NULL。
+**读结果：** 先用 `DENSE_RANK` 给金额排名（并列不跳号），再取排名为 N 的值。第 2 高是 1000（订单 101）。**为什么外面套 `MAX`：** 子查询没有匹配行时返回的是「零行」，而面试要求返回 NULL；聚合函数在零行时返回 NULL，这是个小技巧（第 10 高就返回了 `NULL`）。**为什么用 `DENSE_RANK`：** 如果用 `RANK`，两个并列第 3 之后就没有「第 4」了；如果用 `ROW_NUMBER`，并列的值会被当成不同名次。**别的写法：** `SELECT DISTINCT amount FROM oa ORDER BY amount DESC LIMIT 1 OFFSET 1`（Oracle 和 SQL Server 用 `OFFSET 1 ROWS FETCH NEXT 1 ROWS ONLY`），但没有结果时返回零行而不是 NULL。
 
 ### 第 2 题：每组前 N 名
 
@@ -130,7 +143,7 @@ SQL 面试几乎都是在白板、共享文档或在线编辑器里**现场写�
 
 """ + C_TOPN + r"""
 
-**读输出：** 按类别分区，按销量倒序编号，取编号 <= 2。BP 类别两个都在（BP200 为 35，BP100 为 34），其他类别只有一个 SKU 有销量。**追问：并列怎么办？** `ROW_NUMBER` 会在并列时随便选一个，如果要保留所有并列的，改用 `RANK` 或 `DENSE_RANK` 并筛 `<= 2`。**边界：** 没有销量的 SKU（OLD9）不会出现，因为我们用的是 `JOIN`；如果题目要求「没有销量的也要显示」，要改成从产品表出发的 `LEFT JOIN`。
+**读结果：** 按类别分区，按销量倒序编号，取编号 <= 2。BP 类别两个都在（BP200 为 35，BP100 为 34），其他类别只有一个 SKU 有销量。**追问：并列怎么办？** `ROW_NUMBER` 会在并列时随便选一个，如果要保留所有并列的，改用 `RANK` 或 `DENSE_RANK` 并筛 `<= 2`。**边界：** 没有销量的 SKU（OLD9）不会出现，因为我们用的是 `JOIN`；如果题目要求「没有销量的也要显示」，要改成从产品表出发的 `LEFT JOIN`。
 
 ### 第 3 题：同时买过 A 和 B 的客户
 
@@ -138,7 +151,7 @@ SQL 面试几乎都是在白板、共享文档或在线编辑器里**现场写�
 
 """ + C_BOTH + r"""
 
-**读输出：** 做法是先筛出只含这两个 SKU 的行，按客户分组，用 `HAVING COUNT(DISTINCT sku) = 2` 保证两个都买过。**这道题的重点在口径：** 含已取消订单时有 Alpha 和 Gamma 两个客户；不含已取消订单时只剩 Alpha，因为 Gamma 的 TH10 在被取消的 105 号订单里。面试官问「取消的算不算」才是答对的关键。**别的写法：** 用 `INTERSECT`（两个 SKU 各查一次客户，再求交集），或者 `EXISTS` 写两次。
+**读结果：** 做法是先筛出只含这两个 SKU 的行，按客户分组，用 `HAVING COUNT(DISTINCT sku) = 2` 保证两个都买过。**这道题的重点在口径：** 含已取消订单时有 Alpha 和 Gamma 两个客户；不含已取消订单时只剩 Alpha，因为 Gamma 的 TH10 在被取消的 105 号订单里。面试官问「取消的算不算」才是答对的关键。**别的写法：** 用 `INTERSECT`（两个 SKU 各查一次客户，再求交集），或者 `EXISTS` 写两次。
 
 ### 第 4 题：帕累托（80/20）分析
 
@@ -146,7 +159,7 @@ SQL 面试几乎都是在白板、共享文档或在线编辑器里**现场写�
 
 """ + C_PARETO + r"""
 
-**读输出：** `SUM(rev) OVER (ORDER BY rev DESC ROWS UNBOUNDED PRECEDING)` 得到累计销售额，除以总额得到累计占比。BP100 的累计 28.7%，TH10 累计 53.6%，BP200 累计 75.2%，NB50 累计 91.1%。**A 类的判断用的是「这一行之前的累计占比」**（`cum_rev - rev`）：NB50 开始前累计才 75.2%，没到 80%，所以 NB50 也算 A；如果用「含本行的累计占比」判断，NB50（91.1%）就被排除，会少一个。**这个边界是常见追问**，答案没有对错，要和面试官确认「A 类是包含跨过 80% 的那一个，还是不包含」。这类库存分类（ABC 分析）在供应链里很常用。
+**读结果：** `SUM(rev) OVER (ORDER BY rev DESC ROWS UNBOUNDED PRECEDING)` 得到累计销售额，除以总额得到累计占比。BP100 的累计 28.7%，TH10 累计 53.6%，BP200 累计 75.2%，NB50 累计 91.1%。**A 类的判断用的是「这一行之前的累计占比」**（`cum_rev - rev`）：NB50 开始前累计才 75.2%，没到 80%，所以 NB50 也算 A；如果用「含本行的累计占比」判断，NB50（91.1%）就被排除，会少一个。**这个边界是常见追问**，答案没有对错，要和面试官确认「A 类是包含跨过 80% 的那一个，还是不包含」。这类库存分类（ABC 分析）在供应链里很常用。
 
 ### 第 5 题：比率和百分比
 
@@ -154,7 +167,7 @@ SQL 面试几乎都是在白板、共享文档或在线编辑器里**现场写�
 
 """ + C_RATE + r"""
 
-**读输出：** `AVG(CASE WHEN … THEN 1.0 ELSE 0 END)` 是算比例的万能写法：满足条件记 1，否则记 0，平均数就是占比。MY 有 3 张订单、1 张取消，33.3%；SG 5 张，0%；订单 109 的客户不存在，国家是 NULL，用 `COALESCE` 单独标为 `(unknown)`。**边界：** `1.0` 不能写成 `1`，否则在有些数据库里整数相除会得到 0（SQLite 里 `1/3` 也是 0）；**分母为 0** 时要避免除零。
+**读结果：** `AVG(CASE WHEN … THEN 1.0 ELSE 0 END)` 是算比例的万能写法：满足条件记 1，否则记 0，平均数就是占比。MY 有 3 张订单、1 张取消，33.3%；SG 5 张，0%；订单 109 的客户不存在，国家是 NULL，用 `COALESCE` 单独标为 `(unknown)`。**边界：** `1.0` 不能写成 `1`，否则在有些数据库里整数相除会得到 0（SQLite 里 `1/3` 也是 0）；**分母为 0** 时要避免除零。
 
 ### 第 6 题：相邻记录的间隔
 
@@ -162,7 +175,7 @@ SQL 面试几乎都是在白板、共享文档或在线编辑器里**现场写�
 
 """ + C_GAP + r"""
 
-**读输出：** `LAG` 取同一客户上一张订单的日期，两个日期相减得到间隔天数。只有客户 2 的 108 号订单满足（9 月 3 日到 9 月 22 日，相隔 19 天）。**注意客户 3 的两张订单（9 月 5 日和 12 日）刚好相隔 7 天，因为题目是「超过 7 天」所以不算，如果改成 `>= 7` 就会包含它**，这正是面试官爱问的边界。**Oracle：** 日期直接相减就是天数，不需要 `julianday`：`order_date - LAG(order_date) OVER (...)`（日期类型的前提下）。
+**读结果：** `LAG` 取同一客户上一张订单的日期，两个日期相减得到间隔天数。只有客户 2 的 108 号订单满足（9 月 3 日到 9 月 22 日，相隔 19 天）。**注意客户 3 的两张订单（9 月 5 日和 12 日）刚好相隔 7 天，因为题目是「超过 7 天」所以不算，如果改成 `>= 7` 就会包含它**，这正是面试官爱问的边界。**Oracle：** 日期直接相减就是天数，不需要 `julianday`：`order_date - LAG(order_date) OVER (...)`（日期类型的前提下）。
 
 ### 第 7 题：删除重复，只保留一条
 
@@ -170,7 +183,7 @@ SQL 面试几乎都是在白板、共享文档或在线编辑器里**现场写�
 
 """ + C_DEL + r"""
 
-**读输出：** 按业务键（订单号加 SKU）分组，每组只留 `MIN(rowid)` 那一条，其余删掉，共删除 3 行（5 行变 2 行）。最后 `rollback()` 撤销。**Oracle 对应：** `ROWID` 是行的物理地址，写法几乎一样：`DELETE FROM stg WHERE ROWID NOT IN (SELECT MIN(ROWID) FROM stg GROUP BY order_id, sku)`。**追问：** 如果这是生产表怎么办？答：先备份或在事务里，先用 `SELECT` 确认要删的行，让有权限的人执行；还要问「保留哪条才对」。
+**读结果：** 按业务键（订单号加 SKU）分组，每组只留 `MIN(rowid)` 那一条，其余删掉，共删除 3 行（5 行变 2 行）；再运行一次删除，影响行数就是 0。**Oracle 对应：** `ROWID` 是行的物理地址，写法几乎一样：`DELETE FROM stg WHERE ROWID NOT IN (SELECT MIN(ROWID) FROM stg GROUP BY order_id, sku)`。**SQL Server 没有 rowid**，常用写法是先编号再删：`WITH d AS (SELECT *, ROW_NUMBER() OVER (PARTITION BY order_id, sku ORDER BY (SELECT NULL)) AS rn FROM stg) DELETE FROM d WHERE rn > 1;`（通过 CTE 删除会删到底层表的行）。**追问：** 如果这是生产表怎么办？答：先备份或在事务里，先用 `SELECT` 确认要删的行，让有权限的人执行；还要问「保留哪条才对」。
 
 ### 这一节你要带走的三句话
 
@@ -178,9 +191,7 @@ SQL 面试几乎都是在白板、共享文档或在线编辑器里**现场写�
 2. **常考题型对应的工具：第 N 高用 DENSE_RANK，每组前 N 用 ROW_NUMBER，「同时买过」用 HAVING COUNT(DISTINCT)，占比用 AVG(CASE)，相邻记录用 LAG，去重用 ROWID 或 ROW_NUMBER。**
 3. **每道题都准备一个替代写法和一个会让答案出错的边界，面试官追问时就不会慌。**
 """),
-  THINK("**（实践）** 不看解法，写出：「每个客户最近一张订单的金额」。再写出：「每个客户金额最高的订单」。两题的窗口函数有什么区别？", r"""
-最近一张：`ROW_NUMBER() OVER (PARTITION BY cust_id ORDER BY order_date DESC)` 取 1；金额最高：`ROW_NUMBER() OVER (PARTITION BY cust_id ORDER BY amount DESC)` 取 1。区别只有 `ORDER BY` 的列。如果日期或金额并列要保留所有并列，就把 `ROW_NUMBER` 换成 `RANK`。
-"""),
+  T(r"""### 练一练""" + X_LATEST + X_TOP),
   THINK("**（概念辨析）** 为什么算比例时要写 `1.0` 而不是 `1`？", r"""
 很多数据库里整数除以整数的结果仍然是整数（舍去小数），例如 `1/3` 得 0。把其中一个数写成小数（`1.0`、`100.0`）就会按小数计算。写 `AVG(CASE WHEN … THEN 1.0 ELSE 0 END)` 或 `100.0 * COUNT(…) / COUNT(*)` 都是为了避免这个问题。Oracle 的 `/` 本身会得到小数，但这个习惯在换库时依然安全。
 """),
@@ -228,4 +239,4 @@ SQL 面试几乎都是在白板、共享文档或在线编辑器里**现场写�
 retarget(unit, [1, 2, 0, 3, 1])
 
 if __name__ == '__main__':
-    dump(unit, "sql-0", "u09-interview-1.json", n_questions=5)
+    save(unit, "u09-interview-1.json")

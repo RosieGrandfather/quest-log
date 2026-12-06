@@ -1,50 +1,47 @@
 """sql-0 第 6 节：修改数据、事务、约束与索引"""
 from sqllib import *
 
-nb = Notebook()
-C_DB = nb.cell(SETUP_DATA)
-C_Q = nb.cell(SETUP_Q)
+C_DML = lab(
+ ("在副本上练：建一张库存副本 inv_copy", """DROP TABLE IF EXISTS inv_copy;
+CREATE TABLE inv_copy AS SELECT * FROM inventory;
+SELECT COUNT(*) AS rows_copied FROM inv_copy;"""),
+ ("① 先 SELECT 确认要改的行", """SELECT * FROM inv_copy
+WHERE sku = 'BP100' AND stock_status = 'QUAR';"""),
+ ("② 在事务里 UPDATE，看影响行数，再 ROLLBACK", """BEGIN;
+UPDATE inv_copy SET stock_status = 'AVAIL'
+WHERE sku = 'BP100' AND stock_status = 'QUAR';
+SELECT changes() AS rows_affected;
+ROLLBACK;"""),
+ ("③ ROLLBACK 之后再看", """SELECT stock_status, on_hand FROM inv_copy
+WHERE sku = 'BP100'
+ORDER BY on_hand;"""))
 
-C_DML = nb.cell('''
-db.execute("CREATE TABLE inv_copy AS SELECT * FROM inventory")   # 在副本上练，不动原表
-print("先 SELECT 确认要改的行：")
-q("SELECT * FROM inv_copy WHERE sku = 'BP100' AND stock_status = 'QUAR'")
-cur = db.execute("UPDATE inv_copy SET stock_status = 'AVAIL' WHERE sku = 'BP100' AND stock_status = 'QUAR'")
-print("UPDATE 影响行数:", cur.rowcount)
-db.rollback()
-q("SELECT stock_status, on_hand FROM inv_copy WHERE sku = 'BP100' ORDER BY on_hand")
-''')
+C_NOWHERE = lab(
+ ("忘了写 WHERE（在事务里，最后 ROLLBACK）", """BEGIN;
+UPDATE inv_copy SET on_hand = 0;   -- 忘了写 WHERE
+SELECT changes() AS rows_affected,
+       (SELECT SUM(on_hand) FROM inv_copy) AS total_after_update;
+ROLLBACK;"""),
+ ("ROLLBACK 之后的库存合计", """SELECT SUM(on_hand) AS total_after_rollback FROM inv_copy;"""))
 
-C_NOWHERE = nb.cell('''
-cur = db.execute("UPDATE inv_copy SET on_hand = 0")      # 忘了写 WHERE
-print("忘了 WHERE，影响行数:", cur.rowcount)
-db.rollback()                                             # 撤销
-print("rollback 之后，库存合计:", db.execute("SELECT SUM(on_hand) FROM inv_copy").fetchone()[0])
-''')
+C_CONSTR = lab(
+ ("插入重复的主键（这一句会报错）", """INSERT INTO customers VALUES (1, 'Duplicate Co', 'SG');"""),
+ ("在事务里删除 OLD9，看行数，再 ROLLBACK", """BEGIN;
+DELETE FROM inv_copy WHERE sku = 'OLD9';
+SELECT COUNT(*) AS rows_after_delete FROM inv_copy;
+ROLLBACK;"""),
+ ("ROLLBACK 之后的行数", """SELECT COUNT(*) AS rows_after_rollback FROM inv_copy;"""))
 
-C_CONSTR = nb.cell('''
-try:
-    db.execute("INSERT INTO customers VALUES (1, 'Duplicate Co', 'SG')")
-except Exception as e:
-    print(type(e).__name__, "-", e)
-db.execute("DELETE FROM inv_copy WHERE sku = 'OLD9'")
-print("删除后行数:", db.execute("SELECT COUNT(*) FROM inv_copy").fetchone()[0])
-db.rollback()
-print("rollback 后行数:", db.execute("SELECT COUNT(*) FROM inv_copy").fetchone()[0])
-''')
-
-C_INDEX = nb.cell('''
-def uses_index(sql):
-    plan = db.execute("EXPLAIN QUERY PLAN " + sql).fetchall()
-    return any("SEARCH" in row[-1] for row in plan)
-
-sql1 = "SELECT * FROM order_lines WHERE sku = 'BP100'"
-sql2 = "SELECT * FROM order_lines WHERE substr(sku, 1, 2) = 'BP'"
-print("没有索引，用索引吗：", uses_index(sql1))
-db.execute("CREATE INDEX idx_lines_sku ON order_lines(sku)")
-print("建索引后，用索引吗：", uses_index(sql1))
-print("对列套函数后，用索引吗：", uses_index(sql2))
-''')
+C_INDEX = lab(
+ ("没有索引：看查询计划", """DROP INDEX IF EXISTS idx_lines_sku;
+EXPLAIN QUERY PLAN
+SELECT * FROM order_lines WHERE sku = 'BP100';"""),
+ ("建索引之后", """CREATE INDEX IF NOT EXISTS idx_lines_sku ON order_lines(sku);
+EXPLAIN QUERY PLAN
+SELECT * FROM order_lines WHERE sku = 'BP100';"""),
+ ("对列套函数之后", """CREATE INDEX IF NOT EXISTS idx_lines_sku ON order_lines(sku);
+EXPLAIN QUERY PLAN
+SELECT * FROM order_lines WHERE substr(sku, 1, 2) = 'BP';"""))
 
 unit = {
  "id": "u06",
@@ -64,8 +61,8 @@ unit = {
 
 前面五节都是「读」数据，这一节讲「改」。BA 和 BAU 支持岗位**经常只有读权限**，改生产数据通常要走变更流程；但你要看得懂别人写的修复脚本、能写出准确的修复方案让 DBA 执行、也要理解为什么系统会拒绝某些数据（约束）。另外，查询慢时知道**索引**是什么，能和 IT 沟通。
 
-""" + C_DB + r"""
-""" + C_Q + r"""
+
+
 
 **本节安排（约 40 分钟）**：导读（2 分钟）→ 增删改与事务（12 分钟）→ 忘记 WHERE 的后果（6 分钟）→ 约束（8 分钟）→ 索引（8 分钟）→ 总结（4 分钟）。
 
@@ -83,7 +80,9 @@ unit = {
 
 """ + C_DML + r"""
 
-**读输出：** 先 SELECT 看到命中 1 行（BP100 的隔离库存）；UPDATE 影响行数是 1，符合预期；`rollback()` 之后，BP100 的两行库存回到原样（隔离 30、可用 120）。**影响行数和预期不一样时立刻 ROLLBACK。**
+**读结果：** 先 SELECT 看到命中 1 行（BP100 的隔离库存）；UPDATE 影响行数是 1，符合预期；`ROLLBACK` 之后，BP100 的两行库存回到原样（隔离 30、可用 120）。**影响行数和预期不一样时立刻 ROLLBACK。**
+
+各家写法：开始事务 SQLite 写 `BEGIN`，SQL Server 写 `BEGIN TRANSACTION`（或 `BEGIN TRAN`），Oracle 不用写（第一条 DML 自动开始）；看上一条语句影响了几行，SQLite 用 `changes()`，SQL Server 用 `@@ROWCOUNT`，SSMS 和 Oracle 的工具也会直接显示「N rows affected」。
 
 **Oracle 的差别：** Oracle 里 DML（INSERT / UPDATE / DELETE）要显式 `COMMIT` 才永久生效；而 **DDL（CREATE / ALTER / DROP）会自动提交**，不能 ROLLBACK。所以 `DROP TABLE` 之前一定要想清楚。
 
@@ -91,7 +90,7 @@ unit = {
 
 """ + C_NOWHERE + r"""
 
-**读输出：** 忘了 WHERE，8 行库存全被改成 0，影响行数 8 一眼就能看出不对。rollback 之后库存合计恢复为 930。**这是新手最常见、代价最大的错误**，所以先 SELECT 再改、看影响行数、有事务保护，缺一不可。生产环境没有「撤销」键，要靠备份和变更审批。
+**读结果：** 忘了 WHERE，8 行库存全被改成 0，影响行数 8 一眼就能看出不对。`ROLLBACK` 之后库存合计恢复为 930。**这是新手最常见、代价最大的错误**，所以先 SELECT 再改、看影响行数、有事务保护，缺一不可。生产环境没有「撤销」键，要靠备份和变更审批。
 
 ### 约束：数据库帮你守规矩
 
@@ -105,7 +104,7 @@ unit = {
 
 """ + C_CONSTR + r"""
 
-**读输出：** 往客户表插入已经存在的 `cust_id = 1`，数据库拒绝并报 `UNIQUE constraint failed`（主键重复）。在 Oracle 里对应的是 `ORA-00001: unique constraint violated`。**读报错信息能直接告诉你哪条规则被违反**，这对排查「为什么这张单导入失败」很有用。再看删除：删掉 OLD9 之后行数减 1，rollback 后恢复。注意我们的演示库**没有建外键**，所以订单 109 才能引用不存在的客户 9；有外键的库里这条订单会被拒绝。
+**读结果：** 往客户表插入已经存在的 `cust_id = 1`，数据库拒绝并报 `UNIQUE constraint failed`（主键重复）。在 Oracle 里对应的是 `ORA-00001: unique constraint violated`，SQL Server 是 `Violation of PRIMARY KEY constraint`（错误号 2627）。**读报错信息能直接告诉你哪条规则被违反**，这对排查「为什么这张单导入失败」很有用。再看删除：删掉 OLD9 之后行数减 1（8 行变 7 行），`ROLLBACK` 后恢复。注意我们的演示库**没有建外键**，所以订单 109 才能引用不存在的客户 9；有外键的库里这条订单会被拒绝。
 
 ### 索引：让查询更快的「目录」
 
@@ -119,7 +118,7 @@ unit = {
 
 """ + C_INDEX + r"""
 
-**读输出：** 没有索引时按 `sku` 查要扫描整张表（`False`）；建了索引后查询走索引（`True`）。但对列套上函数（`substr(sku, 1, 2)`）后，索引**失效**（`False`），数据库要对每一行先算函数。**让索引失效的常见写法：对列套函数、`LIKE '%xxx'`（通配符在开头）、隐式类型转换（如文本列和数字比较）。** 这类写法叫非 **SARGable**，能改成「列保持原样、值去做计算」就改。
+**读结果：** 看 `detail` 那一列：没有索引时是 `SCAN order_lines`，意思是扫描整张表；建了索引后变成 `SEARCH order_lines USING INDEX idx_lines_sku (sku=?)`，直接按索引定位。对列套上函数（`substr(sku, 1, 2)`）后又变回 `SCAN`，索引**失效**，数据库要对每一行先算函数。（`EXPLAIN QUERY PLAN` 是 SQLite 的写法，不同版本措辞略有不同；SQL Server 在 SSMS 里看「执行计划」，Oracle 用 `EXPLAIN PLAN FOR`。）**让索引失效的常见写法：对列套函数、`LIKE '%xxx'`（通配符在开头）、隐式类型转换（如文本列和数字比较）。** 这类写法叫非 **SARGable**，能改成「列保持原样、值去做计算」就改。
 
 **你不需要自己建索引**，但你可以对 IT 说：「这个查询按 `sku` 过滤，数据量大了很慢，是不是可以给 `sku` 加索引？」
 
@@ -183,4 +182,4 @@ unit = {
 retarget(unit, [3, 1, 0, 2, 3])
 
 if __name__ == '__main__':
-    dump(unit, "sql-0", "u06-dml-index.json", n_questions=5)
+    save(unit, "u06-dml-index.json")

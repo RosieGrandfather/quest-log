@@ -1,70 +1,68 @@
 """sql-0 第 3 节：JOIN"""
 from sqllib import *
 
-nb = Notebook()
-C_DB = nb.cell(SETUP_DATA)
-C_Q = nb.cell(SETUP_Q)
+C_INNER = lab(
+ ("三表 INNER JOIN", """SELECT o.order_id, c.name, ol.sku, ol.qty
+FROM orders o
+JOIN customers c    ON c.cust_id   = o.cust_id
+JOIN order_lines ol ON ol.order_id = o.order_id
+WHERE o.order_id IN (101, 109)
+ORDER BY o.order_id, ol.line_no;"""))
 
-C_INNER = nb.cell('''
-q("""SELECT o.order_id, c.name, ol.sku, ol.qty
-     FROM orders o
-     JOIN customers c   ON c.cust_id  = o.cust_id
-     JOIN order_lines ol ON ol.order_id = o.order_id
-     WHERE o.order_id IN (101, 109)
-     ORDER BY o.order_id, ol.line_no""")
-''')
+C_LEFT = lab(
+ ("改成 LEFT JOIN", """SELECT o.order_id, c.name
+FROM orders o
+LEFT JOIN customers c ON c.cust_id = o.cust_id
+WHERE o.order_id IN (108, 109)
+ORDER BY o.order_id;"""))
 
-C_LEFT = nb.cell('''
-q("""SELECT o.order_id, c.name
-     FROM orders o
-     LEFT JOIN customers c ON c.cust_id = o.cust_id
-     WHERE o.order_id IN (108, 109)
-     ORDER BY o.order_id""")
-''')
+C_ANTI = lab(
+ ("没有订单的客户", """SELECT c.cust_id, c.name FROM customers c
+LEFT JOIN orders o ON o.cust_id = c.cust_id
+WHERE o.order_id IS NULL;"""),
+ ("客户不存在的订单", """SELECT o.order_id, o.cust_id FROM orders o
+LEFT JOIN customers c ON c.cust_id = o.cust_id
+WHERE c.cust_id IS NULL;"""),
+ ("产品主数据里没有的 SKU", """SELECT ol.order_id, ol.sku FROM order_lines ol
+LEFT JOIN products p ON p.sku = ol.sku
+WHERE p.sku IS NULL;"""))
 
-C_ANTI = nb.cell('''
-print("没有订单的客户：")
-q("""SELECT c.cust_id, c.name FROM customers c
-     LEFT JOIN orders o ON o.cust_id = c.cust_id
-     WHERE o.order_id IS NULL""")
-print("客户不存在的订单：")
-q("""SELECT o.order_id, o.cust_id FROM orders o
-     LEFT JOIN customers c ON c.cust_id = o.cust_id
-     WHERE c.cust_id IS NULL""")
-print("产品主数据里没有的 SKU：")
-q("""SELECT ol.order_id, ol.sku FROM order_lines ol
-     LEFT JOIN products p ON p.sku = ol.sku
-     WHERE p.sku IS NULL""")
-''')
+C_ONWHERE = lab(
+ ("条件写在 ON：保留所有客户", """SELECT c.name, COUNT(o.order_id) AS shipped
+FROM customers c
+LEFT JOIN orders o ON o.cust_id = c.cust_id AND o.status = 'SHIPPED'
+GROUP BY c.cust_id, c.name
+ORDER BY c.cust_id;"""),
+ ("条件写在 WHERE：没有已发货订单的客户消失", """SELECT c.name, COUNT(o.order_id) AS shipped
+FROM customers c
+LEFT JOIN orders o ON o.cust_id = c.cust_id
+WHERE o.status = 'SHIPPED'
+GROUP BY c.cust_id, c.name
+ORDER BY c.cust_id;"""))
 
-C_ONWHERE = nb.cell('''
-print("条件写在 ON：保留所有客户")
-q("""SELECT c.name, COUNT(o.order_id) AS shipped
-     FROM customers c
-     LEFT JOIN orders o ON o.cust_id = c.cust_id AND o.status = 'SHIPPED'
-     GROUP BY c.cust_id ORDER BY c.cust_id""")
-print("条件写在 WHERE：没有已发货订单的客户消失")
-q("""SELECT c.name, COUNT(o.order_id) AS shipped
-     FROM customers c
-     LEFT JOIN orders o ON o.cust_id = c.cust_id
-     WHERE o.status = 'SHIPPED'
-     GROUP BY c.cust_id ORDER BY c.cust_id""")
-''')
+C_FAN = lab(
+ ("BP100 的销售数量（正确）", """SELECT SUM(qty) AS qty FROM order_lines WHERE sku = 'BP100';"""),
+ ("先 JOIN 库存表（BP100 有 2 行库存）再求和", """SELECT SUM(ol.qty) AS qty
+FROM order_lines ol
+JOIN inventory i ON i.sku = ol.sku
+WHERE ol.sku = 'BP100';"""),
+ ("先把库存汇总成每个 SKU 一行，再 JOIN", """SELECT SUM(ol.qty) AS qty
+FROM order_lines ol
+JOIN (SELECT sku, SUM(on_hand) AS on_hand FROM inventory GROUP BY sku) AS i
+  ON i.sku = ol.sku
+WHERE ol.sku = 'BP100';"""))
 
-C_FAN = nb.cell('''
-print("BP100 的销售数量（正确）：")
-q("SELECT SUM(qty) AS qty FROM order_lines WHERE sku = 'BP100'")
-print("先 JOIN 库存表（BP100 有 2 行库存）再求和：")
-q("""SELECT SUM(ol.qty) AS qty
-     FROM order_lines ol JOIN inventory i ON i.sku = ol.sku
-     WHERE ol.sku = 'BP100'""")
-print("先把库存汇总成每个 SKU 一行，再 JOIN：")
-q("""SELECT SUM(ol.qty) AS qty
-     FROM order_lines ol
-     JOIN (SELECT sku, SUM(on_hand) AS on_hand FROM inventory GROUP BY sku) i
-       ON i.sku = ol.sku
-     WHERE ol.sku = 'BP100'""")
-''')
+X_AMT = ex(3, "每张订单的客户名和金额",
+ "列出每张订单的 `order_id`、客户名 `name` 和订单总金额 `amount`（`qty * unit_price` 之和），**客户不存在的订单也要显示**，按订单号排序。",
+ """SELECT o.order_id, c.name, SUM(ol.qty * ol.unit_price) AS amount
+FROM orders o
+LEFT JOIN customers c ON c.cust_id = o.cust_id
+JOIN order_lines ol   ON ol.order_id = o.order_id
+GROUP BY o.order_id, c.name
+ORDER BY o.order_id;""",
+ hint="客户用 LEFT JOIN（保留客户不存在的 109），明细用 JOIN；按订单分组求和。",
+ explain="客户用 LEFT JOIN 保留 109（名字为 NULL）。核对：9 张订单，结果 9 行。",
+ ordered=True)
 
 unit = {
  "id": "u03",
@@ -84,8 +82,8 @@ unit = {
 
 真实系统里数据分散在很多表：订单头在一张表，订单行在另一张，客户和产品是主数据。**JOIN 就是用一个共同的列（键）把它们对上。**排查问题时，大部分「对不上」就出在 JOIN：少了行、多了行、数字翻倍。这一节练三件事：连起来、找孤儿、防止重复放大。
 
-""" + C_DB + r"""
-""" + C_Q + r"""
+
+
 
 **本节安排（约 45 分钟）**：导读（2 分钟）→ INNER 与 LEFT（12 分钟）→ 孤儿记录（10 分钟）→ ON 与 WHERE（7 分钟）→ 重复放大（10 分钟）→ 总结（4 分钟）。
 
@@ -101,11 +99,11 @@ unit = {
 
 """ + C_INNER + r"""
 
-**读输出：** 101 号订单有 2 行明细，所以 JOIN 后出现 **2 行**（行数由「多的一边」决定）。109 号订单**完全没出现**：它的客户编号是 9，客户表里没有 9，INNER JOIN 把它悄悄丢掉了。如果你拿这个结果去汇总，总数就比订单表少。
+**读结果：** 101 号订单有 2 行明细，所以 JOIN 后出现 **2 行**（行数由「多的一边」决定）。109 号订单**完全没出现**：它的客户编号是 9，客户表里没有 9，INNER JOIN 把它悄悄丢掉了。如果你拿这个结果去汇总，总数就比订单表少。
 
 """ + C_LEFT + r"""
 
-**读输出：** 改成 LEFT JOIN，订单 109 保留了，客户名显示 `NULL`。**排查时用 LEFT JOIN 能看见「对不上的」，INNER JOIN 看不见。**
+**读结果：** 改成 LEFT JOIN，订单 109 保留了，客户名显示 `NULL`。**排查时用 LEFT JOIN 能看见「对不上的」，INNER JOIN 看不见。**
 
 ### 找孤儿记录：LEFT JOIN … IS NULL
 
@@ -119,13 +117,13 @@ unit = {
 
 """ + C_ANTI + r"""
 
-**读输出：** 客户 6（Foxtrot Store）没有任何订单；订单 109 引用了不存在的客户 9；订单 108 里有一个 SKU `XX99` 不在产品表里。这三类问题在真实系统里分别意味着：客户建了没人下单（可能正常）、单据上的客户没建主数据、SKU 没维护或被写错。**先判断是数据问题还是操作问题，再决定谁去修。**
+**读结果：** 客户 6（Foxtrot Store）没有任何订单；订单 109 引用了不存在的客户 9；订单 108 里有一个 SKU `XX99` 不在产品表里。这三类问题在真实系统里分别意味着：客户建了没人下单（可能正常）、单据上的客户没建主数据、SKU 没维护或被写错。**先判断是数据问题还是操作问题，再决定谁去修。**
 
 ### ON 与 WHERE：LEFT JOIN 里条件写哪里
 
 """ + C_ONWHERE + r"""
 
-**读输出：** 条件写在 `ON`，6 个客户都在，没有已发货订单的客户显示 0（Delta Retail、Foxtrot Store）。条件写在 `WHERE`，结果只剩 4 个客户：因为没匹配上的行右边是 NULL，`o.status = 'SHIPPED'` 对 NULL 不成立，被 WHERE 筛掉了，**LEFT JOIN 实际上退化成了 INNER JOIN**。规则：**想保留左表所有行，右表的筛选条件写在 ON 里。**
+**读结果：** 条件写在 `ON`，6 个客户都在，没有已发货订单的客户显示 0（Delta Retail、Foxtrot Store）。条件写在 `WHERE`，结果只剩 4 个客户：因为没匹配上的行右边是 NULL，`o.status = 'SHIPPED'` 对 NULL 不成立，被 WHERE 筛掉了，**LEFT JOIN 实际上退化成了 INNER JOIN**。规则：**想保留左表所有行，右表的筛选条件写在 ON 里。**
 
 ### 重复放大 (fan-out)：数字突然翻倍
 
@@ -133,7 +131,7 @@ unit = {
 
 """ + C_FAN + r"""
 
-**读输出：** BP100 实际销售数量是 34。库存表里 BP100 有 2 行（可用和隔离各一行），直接 JOIN 后每个销售行被复制了 2 次，求和变成 **68**。先把库存按 SKU 汇总成一行再 JOIN，结果回到 34。**核对办法：JOIN 前后对比行数和合计，数字异常变大先想 fan-out。**
+**读结果：** BP100 实际销售数量是 34。库存表里 BP100 有 2 行（可用和隔离各一行），直接 JOIN 后每个销售行被复制了 2 次，求和变成 **68**。先把库存按 SKU 汇总成一行再 JOIN，结果回到 34。**核对办法：JOIN 前后对比行数和合计，数字异常变大先想 fan-out。**
 
 ### 对照你的工作
 
@@ -145,9 +143,7 @@ unit = {
 2. **LEFT JOIN 里右表的筛选条件写在 ON，写在 WHERE 会把 LEFT 变成 INNER。**
 3. **JOIN 一对多会复制行导致合计翻倍；先汇总成每个键一行再 JOIN，并对比 JOIN 前后的行数和合计。**
 """),
-  THINK("**（实践）** 写一条查询，列出每张订单的订单号、客户名和订单总金额（`qty * unit_price` 之和），客户不存在的订单也要显示。", r"""
-`SELECT o.order_id, c.name, SUM(ol.qty * ol.unit_price) AS amount FROM orders o LEFT JOIN customers c ON c.cust_id = o.cust_id JOIN order_lines ol ON ol.order_id = o.order_id GROUP BY o.order_id, c.name ORDER BY o.order_id`。客户用 LEFT JOIN 保留 109（名字为 NULL）。核对：9 张订单，9 行。
-"""),
+  T(r"""### 练一练""" + X_AMT),
   THINK("**（概念辨析）** 一张表 100 行，JOIN 一张 5 行的表之后变成 300 行。可能是什么原因？", r"""
 最可能是 **fan-out**：连接键在 5 行的那张表里不唯一，有些键对应多行，左边的行被复制。要查那张小表的键是否重复（`GROUP BY 键 HAVING COUNT(*) > 1`）。也可能是 ON 条件漏写，变成了交叉连接（100 × 5 = 500 是交叉连接的行数）。
 """),
@@ -194,4 +190,4 @@ unit = {
 retarget(unit, [1, 3, 0, 2, 0])
 
 if __name__ == '__main__':
-    dump(unit, "sql-0", "u03-joins.json", n_questions=5)
+    save(unit, "u03-joins.json")

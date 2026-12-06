@@ -1,55 +1,75 @@
 """sql-0 第 7 节：排查与对账实战"""
 from sqllib import *
 
-nb = Notebook()
-C_DB = nb.cell(SETUP_DATA)
-C_Q = nb.cell(SETUP_Q)
+C_CHECK = lab(
+ ("数据质量体检：一条查询跑 5 项检查", """SELECT 'orders: customer missing' AS check_name, COUNT(*) AS n
+FROM orders o
+WHERE NOT EXISTS (SELECT 1 FROM customers c WHERE c.cust_id = o.cust_id)
+UNION ALL
+SELECT 'lines: SKU not in products', COUNT(*)
+FROM order_lines ol
+WHERE NOT EXISTS (SELECT 1 FROM products p WHERE p.sku = ol.sku)
+UNION ALL
+SELECT 'customers: country empty', COUNT(*) FROM customers WHERE country IS NULL
+UNION ALL
+SELECT 'lines: qty <= 0', COUNT(*) FROM order_lines WHERE qty <= 0
+UNION ALL
+SELECT 'orders: no lines', COUNT(*)
+FROM orders o
+WHERE NOT EXISTS (SELECT 1 FROM order_lines ol WHERE ol.order_id = o.order_id);"""))
 
-C_CHECK = nb.cell('''
-q("""SELECT 'orders: customer missing' AS check_name, COUNT(*) AS n
-     FROM orders o WHERE NOT EXISTS (SELECT 1 FROM customers c WHERE c.cust_id = o.cust_id)
-     UNION ALL
-     SELECT 'lines: SKU not in products', COUNT(*)
-     FROM order_lines ol WHERE NOT EXISTS (SELECT 1 FROM products p WHERE p.sku = ol.sku)
-     UNION ALL
-     SELECT 'customers: country empty', COUNT(*) FROM customers WHERE country IS NULL
-     UNION ALL
-     SELECT 'lines: qty <= 0', COUNT(*) FROM order_lines WHERE qty <= 0
-     UNION ALL
-     SELECT 'orders: no lines', COUNT(*)
-     FROM orders o WHERE NOT EXISTS (SELECT 1 FROM order_lines ol WHERE ol.order_id = o.order_id)""")
-''')
+C_DUP = lab(
+ ("按业务键找重复（临时加一行重复数据）", """WITH lines AS (
+    SELECT * FROM order_lines
+    UNION ALL
+    SELECT 102, 1, 'BP200', 20, 40.0      -- 模拟一次重复加载
+)
+SELECT order_id, line_no, COUNT(*) AS copies
+FROM lines
+GROUP BY order_id, line_no
+HAVING COUNT(*) > 1;"""))
 
-C_DUP = nb.cell('''
-db.execute("INSERT INTO order_lines VALUES (102, 1, 'BP200', 20, 40.0)")   # 模拟一次重复加载
-q("""SELECT order_id, line_no, COUNT(*) AS copies
-     FROM order_lines GROUP BY order_id, line_no HAVING COUNT(*) > 1""")
-db.rollback()
-''')
+C_RECON = lab(
+ ("系统 vs 报表：只列出有差异的 SKU", """WITH sys AS (
+    SELECT ol.sku, SUM(ol.qty) AS qty
+    FROM order_lines ol
+    JOIN orders o ON o.order_id = ol.order_id
+    WHERE o.status = 'SHIPPED'
+    GROUP BY ol.sku
+),
+rpt(sku, qty) AS (      -- 同事 Excel 里的数字
+    VALUES ('BP100', 30), ('TH10', 50), ('BP200', 20), ('MS01', 10), ('NB50', 10)
+),
+keys AS (SELECT sku FROM sys UNION SELECT sku FROM rpt)
+SELECT * FROM (
+    SELECT k.sku,
+           COALESCE(s.qty, 0) AS system_qty,
+           COALESCE(r.qty, 0) AS report_qty,
+           COALESCE(s.qty, 0) - COALESCE(r.qty, 0) AS diff
+    FROM keys k
+    LEFT JOIN sys s ON s.sku = k.sku
+    LEFT JOIN rpt r ON r.sku = k.sku
+) AS t
+WHERE diff <> 0
+ORDER BY sku;"""))
 
-C_RECON = nb.cell('''
-# 系统里「已发货」的销量，对比同事 Excel 里的数字（Excel 数据用 VALUES 临时写进查询）
-q("""WITH sys AS (
-         SELECT ol.sku, SUM(ol.qty) AS qty
-         FROM order_lines ol JOIN orders o ON o.order_id = ol.order_id
-         WHERE o.status = 'SHIPPED' GROUP BY ol.sku),
-     rpt(sku, qty) AS (VALUES ('BP100', 30), ('TH10', 50), ('BP200', 20), ('MS01', 10), ('NB50', 10)),
-     keys AS (SELECT sku FROM sys UNION SELECT sku FROM rpt)
-     SELECT * FROM (
-         SELECT k.sku, COALESCE(s.qty, 0) AS system_qty, COALESCE(r.qty, 0) AS report_qty,
-                COALESCE(s.qty, 0) - COALESCE(r.qty, 0) AS diff
-         FROM keys k LEFT JOIN sys s ON s.sku = k.sku LEFT JOIN rpt r ON r.sku = k.sku)
-     WHERE diff <> 0 ORDER BY sku""")
-''')
+C_STOCK = lab(
+ ("血压计类产品：总库存和可售库存", """SELECT p.sku, p.name,
+       COALESCE(SUM(i.on_hand), 0) AS total,
+       COALESCE(SUM(CASE WHEN i.stock_status = 'AVAIL' THEN i.on_hand END), 0) AS sellable
+FROM products p
+LEFT JOIN inventory i ON i.sku = p.sku
+WHERE p.category = 'BP'
+GROUP BY p.sku, p.name
+ORDER BY p.sku;"""))
 
-C_STOCK = nb.cell('''
-q("""SELECT p.sku, p.name,
-            COALESCE(SUM(i.on_hand), 0) AS total,
-            COALESCE(SUM(CASE WHEN i.stock_status = 'AVAIL' THEN i.on_hand END), 0) AS sellable
-     FROM products p LEFT JOIN inventory i ON i.sku = p.sku
-     WHERE p.category = 'BP'
-     GROUP BY p.sku, p.name ORDER BY p.sku""")
-''')
+X_FUT = ex(7, "检查：未来日期的订单",
+ "给体检清单再加一项：订单日期晚于今天的订单有几张（今天用 `'2026-10-01'` 代替）。返回一列 `n`。",
+ """SELECT COUNT(*) AS n
+FROM orders
+WHERE order_date > '2026-10-01';""",
+ hint="COUNT(*) 加 WHERE order_date > '2026-10-01'。",
+ explain="当前数据结果是 0。要加进上面的体检查询，写成 `UNION ALL SELECT 'orders: future date', COUNT(*) FROM orders WHERE order_date > '2026-10-01'`，列数和类型要和前面一致。Oracle 里日期是日期类型，写 `order_date > TRUNC(SYSDATE)`；SQL Server 写 `order_date > CAST(GETDATE() AS date)`。")
 
 unit = {
  "id": "u07",
@@ -69,8 +89,8 @@ unit = {
 
 这一节把前六节的工具放进一个真实场景：同事跑来说「系统里的数字不对」。你的任务不是马上改数据，而是**先判断问题在哪一层，再用查询拿出证据**。这和你在 OMRON 里判断「是系统背后的问题，还是同事操作的问题」是同一件事，这一节给它配上一套固定的 SQL 动作。
 
-""" + C_DB + r"""
-""" + C_Q + r"""
+
+
 
 **本节安排（约 45 分钟）**：导读（2 分钟）→ 先分类再动手（6 分钟）→ 数据质量体检（10 分钟）→ 重复记录（7 分钟）→ 两边对账（12 分钟）→ 口径问题（4 分钟）→ 总结与写说明（4 分钟）。
 
@@ -95,13 +115,13 @@ unit = {
 
 """ + C_CHECK + r"""
 
-**读输出：** 5 项检查里 3 项有问题：订单引用了不存在的客户（1 张，109）、订单行的 SKU 不在产品表（1 行，XX99）、客户国家为空（1 个，Foxtrot）；数量不合理和没有明细的订单各 0。**把检查做成固定的一条查询，每次拿到新数据先跑一遍**，比出了问题再临时查更有效。每一项加上「为什么这是问题」的说明，就是一份数据质量清单。
+**读结果：** 5 项检查里 3 项有问题：订单引用了不存在的客户（1 张，109）、订单行的 SKU 不在产品表（1 行，XX99）、客户国家为空（1 个，Foxtrot）；数量不合理和没有明细的订单各 0。**把检查做成固定的一条查询，每次拿到新数据先跑一遍**，比出了问题再临时查更有效。每一项加上「为什么这是问题」的说明，就是一份数据质量清单。
 
 ### 重复记录
 
 """ + C_DUP + r"""
 
-**读输出：** 我们临时插入了一行和 102 号订单第 1 行完全相同的记录，`GROUP BY 业务键 HAVING COUNT(*) > 1` 立刻把它抓出来，`copies = 2`。**关键是先定义「业务键」**：什么组合算同一条（这里是订单号加行号）。同一个订单有多行是正常的，不是重复。查出重复之后，保留哪条要向数据负责人确认（可以用第 5 节的 ROW_NUMBER）。
+**读结果：** 例子用 `UNION ALL` 在明细后面临时加了一行和 102 号订单第 1 行完全相同的记录（模拟一次重复加载，不改动原表），`GROUP BY 业务键 HAVING COUNT(*) > 1` 立刻把它抓出来，`copies = 2`。**关键是先定义「业务键」**：什么组合算同一条（这里是订单号加行号）。同一个订单有多行是正常的，不是重复。查出重复之后，保留哪条要向数据负责人确认（可以用第 5 节的 ROW_NUMBER）。
 
 ### 两边对账：系统 vs 报表
 
@@ -109,18 +129,18 @@ unit = {
 
 """ + C_RECON + r"""
 
-**读输出：** 系统里已发货的销量按 SKU 汇总，和同事 Excel（用 `VALUES` 临时写进查询）逐项对比，只显示有差异的：
+**读结果：** 系统里已发货的销量按 SKU 汇总，和同事 Excel（用 `VALUES` 临时写进查询）逐项对比，只显示有差异的：
 
 - `MS01`：系统 16，报表 10，差 6。可能是报表漏了一张单，也可能是系统多了一张单，要回到订单明细去看。
 - `XX99`：系统有 2，报表 0。这个 SKU 不在产品主数据里（第 3 节的孤儿），Excel 里自然没有它，**差异的根源是主数据缺失**。
 
-**这个写法的套路：** 先把两边各自汇总成「每个键一行」，用 `UNION` 取所有的键，再用 LEFT JOIN 两边，`COALESCE` 把缺失的补 0，最后筛差异不为 0。因为 SQLite 老版本和一些场合不支持 `FULL OUTER JOIN`，这个写法更通用；Oracle 支持 `FULL OUTER JOIN`，可以更简洁。
+**这个写法的套路：** 先把两边各自汇总成「每个键一行」，用 `UNION` 取所有的键，再用 LEFT JOIN 两边，`COALESCE` 把缺失的补 0，最后筛差异不为 0。因为 SQLite 老版本和一些场合不支持 `FULL OUTER JOIN`，这个写法更通用；Oracle 和 SQL Server 都支持 `FULL OUTER JOIN`，可以更简洁。`rpt(sku, qty) AS (VALUES …)` 是把几行数字直接写进查询的办法，SQL Server 写成 `rpt AS (SELECT * FROM (VALUES ('BP100', 30), …) AS v(sku, qty))`。
 
 ### 口径问题：数字没错，是定义不同
 
 """ + C_STOCK + r"""
 
-**读输出：** 血压计类产品的库存：BP100 总数 150，可售（可用）120；BP200 总数 225，可售 200；OLD9 是旧型号，总数 15、可售 15。如果同事说「BP100 库存 150」，你说「120」，**你们都对，只是一个含隔离、一个不含**。这就是第 2 节讲过的口径。你在 SOC 项目里发现的隔离库存可见性缺口，本质上就是这类问题。
+**读结果：** 血压计类产品的库存：BP100 总数 150，可售（可用）120；BP200 总数 225，可售 200；OLD9 是旧型号，总数 15、可售 15。如果同事说「BP100 库存 150」，你说「120」，**你们都对，只是一个含隔离、一个不含**。这就是第 2 节讲过的口径。你在 SOC 项目里发现的隔离库存可见性缺口，本质上就是这类问题。
 
 ### 对照你的工作：怎么写排查结论
 
@@ -132,9 +152,7 @@ unit = {
 2. **用固定的体检查询检查完整性、唯一性、有效性、一致性；重复要先定义业务键；对账要先把两边汇总成每个键一行。**
 3. **排查结论写成「现象、范围、证据、判断、建议」，让别人能复现、能接手。**
 """),
-  THINK("**（实践）** 在体检查询里再加一项：「订单日期晚于今天的订单数」。写出这一行（今天用 `'2026-10-01'` 代替）。", r"""
-`UNION ALL SELECT 'orders: future date', COUNT(*) FROM orders WHERE order_date > '2026-10-01'`。当前数据结果应为 0。注意 Oracle 里日期是日期类型，写成 `order_date > TRUNC(SYSDATE)`，细节见第 8 节。新增检查要保持「列名和类型与前面一致」。
-"""),
+  T(r"""### 练一练""" + X_FUT),
   THINK("**（概念辨析）** 对账里发现 SKU `XX99` 系统有 2 件、报表没有。你判断这是四类问题里的哪一类？下一步找谁？", r"""
 先看证据：XX99 不在产品主数据里，属于**数据问题**（主数据缺失或 SKU 录错）。下一步要弄清楚：这是一个真实在卖的新品没建主数据，还是订单上 SKU 写错了（比如本来应该是 BP100）。前者找主数据负责人，后者找录入订单的同事。不要直接判断为系统问题。
 """),
@@ -181,4 +199,4 @@ unit = {
 retarget(unit, [0, 2, 3, 1, 0])
 
 if __name__ == '__main__':
-    dump(unit, "sql-0", "u07-troubleshoot.json", n_questions=5)
+    save(unit, "u07-troubleshoot.json")

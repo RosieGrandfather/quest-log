@@ -1,42 +1,45 @@
 """sql-0 第 1 节：SELECT 基础与 NULL"""
 from sqllib import *
 
-nb = Notebook()
-C_DB = nb.cell(SETUP_DATA)
-C_Q = nb.cell(SETUP_Q)
+C_SEL = lab(
+ ("OPEN 订单，按日期从新到旧", """SELECT order_id, cust_id, order_date
+FROM orders
+WHERE status = 'OPEN'
+ORDER BY order_date DESC;"""),
+ ("日期最新的 2 张订单", """SELECT order_id, order_date FROM orders ORDER BY order_date DESC LIMIT 2;"""))
 
-C_SEL = nb.cell('''
-q("""SELECT order_id, cust_id, order_date
-     FROM orders
-     WHERE status = 'OPEN'
-     ORDER BY order_date DESC""")
-q("SELECT order_id, order_date FROM orders ORDER BY order_date DESC LIMIT 2")
-''')
+C_NULL = lab(
+ ("<> 'SG' 的客户", """SELECT name, country FROM customers WHERE country <> 'SG';"""),
+ ("国家为空的客户", """SELECT name FROM customers WHERE country IS NULL;"""),
+ ("NULL = NULL 和 NULL IS NULL", """SELECT NULL = NULL AS eq, NULL IS NULL AS is_null;"""),
+ ("COUNT(*) 和 COUNT(列)", """SELECT COUNT(*) AS total_rows, COUNT(country) AS with_country FROM customers;"""))
 
-C_NULL = nb.cell('''
-q("SELECT name, country FROM customers WHERE country <> 'SG'")
-q("SELECT name FROM customers WHERE country IS NULL")
-q("SELECT NULL = NULL AS eq, NULL IS NULL AS is_null")
-q("SELECT COUNT(*) AS total_rows, COUNT(country) AS with_country FROM customers")
-''')
+C_FILTER = lab(
+ ("LIKE：以 BP 开头的 SKU", """SELECT sku, name FROM products WHERE sku LIKE 'BP%';"""),
+ ("BETWEEN 和 IN", """SELECT order_id, order_date, status FROM orders
+WHERE order_date BETWEEN '2026-09-03' AND '2026-09-15'
+  AND status IN ('OPEN', 'SHIPPED');"""),
+ ("DISTINCT：有哪几种库存状态", """SELECT DISTINCT stock_status FROM inventory ORDER BY stock_status;"""))
 
-C_FILTER = nb.cell('''
-q("SELECT sku, name FROM products WHERE sku LIKE 'BP%'")
-q("""SELECT order_id, order_date, status FROM orders
-     WHERE order_date BETWEEN '2026-09-03' AND '2026-09-15'
-       AND status IN ('OPEN', 'SHIPPED')""")
-q("SELECT DISTINCT stock_status FROM inventory ORDER BY stock_status")
-''')
+C_CASE = lab(
+ ("用 CASE 按金额分档", """SELECT order_id, line_no, qty * unit_price AS amount,
+       CASE WHEN qty * unit_price >= 800 THEN 'big'
+            WHEN qty * unit_price >= 400 THEN 'mid'
+            ELSE 'small' END AS size
+FROM order_lines
+WHERE order_id IN (101, 104, 105)
+ORDER BY order_id, line_no;"""))
 
-C_CASE = nb.cell('''
-q("""SELECT order_id, line_no, qty * unit_price AS amount,
-            CASE WHEN qty * unit_price >= 800 THEN 'big'
-                 WHEN qty * unit_price >= 400 THEN 'mid'
-                 ELSE 'small' END AS size
-     FROM order_lines
-     WHERE order_id IN (101, 104, 105)
-     ORDER BY order_id, line_no""")
-''')
+X_TOP3 = ex(1, "数量最大的 3 行明细",
+ "列出订单明细中 `qty >= 10` 的行，显示 `order_id`、`sku`、`qty`，按数量从大到小排序，只要前 3 行。",
+ """SELECT order_id, sku, qty
+FROM order_lines
+WHERE qty >= 10
+ORDER BY qty DESC
+LIMIT 3;""",
+ hint="WHERE 筛 qty，ORDER BY qty DESC，最后 LIMIT 3。",
+ explain="前 3 行是数量 100、50、30 的明细。`ORDER BY ... DESC` 是从大到小，不写默认从小到大（ASC）。Oracle 把 `LIMIT 3` 换成 `FETCH FIRST 3 ROWS ONLY`，SQL Server 写 `SELECT TOP 3 …`。",
+ ordered=True, ss="SELECT TOP 3 order_id, sku, qty FROM order_lines WHERE qty >= 10 ORDER BY qty DESC;")
 
 unit = {
  "id": "u01",
@@ -56,13 +59,9 @@ unit = {
 
 整门课用同一个练习数据库：一家卖血压计、体温计的小公司，有**客户、产品、订单、订单明细、库存**五张表，都是自己编的演示数据。你要练的不是背语法，而是培养一个习惯：**看到一个业务问题，能想到「该查哪几张表、怎么筛、结果该是什么样」，并能验证结果对不对。**
 
-浏览器里的 SQL 是 **SQLite**，和 Oracle 大部分基础语法一样，少数写法不同（如日期函数、取前几行），第 8 节专门对照。每一节开头会重新建库：
+页面里的 SQL 是 **SQLite**，和 Oracle、SQL Server 大部分基础语法一样，少数写法不同（如日期函数、取前几行），第 8 节专门对照。练习库的 5 张表在本页最上面，每张表列出了列的含义和前 3 行数据。
 
-""" + C_DB + r"""
-
-再放一个小工具函数 `q()`：传一条 SQL，打印结果表。后面所有查询都用它：
-
-""" + C_Q + r"""
+下面每个虚线框都是可以运行的例子：进页面会按顺序自动跑一次，可以直接改了再点「▶ 运行」，改乱了点「恢复示例」。每个框只显示**最后一条语句**的结果，所以一个框里只放一条查询。
 
 **本节安排（约 40 分钟）**：导读（2 分钟）→ SELECT 与执行顺序（10 分钟）→ NULL（12 分钟）→ 常用筛选（8 分钟）→ CASE（4 分钟）→ 对照工作与总结（4 分钟）。
 
@@ -78,9 +77,11 @@ unit = {
 
 """ + C_SEL + r"""
 
-**读输出：** 第一条查出 3 张 OPEN 订单，按日期从新到旧排（109、106、103）。第二条不筛选，只取日期最新的 2 张订单。
+**读结果：** 第一条查出 3 张 OPEN 订单，按日期从新到旧排（109、106、103）。第二条不筛选，只取日期最新的 2 张订单。
 
-**逻辑执行顺序**（写的顺序和执行的顺序不一样）：`FROM` → `WHERE` → `GROUP BY` → `HAVING` → `SELECT` → `ORDER BY` → `LIMIT`。这解释了很多「为什么报错」：比如 **WHERE 里不能直接用 SELECT 里起的别名**（Oracle 会报错，因为执行 WHERE 时别名还没产生；SQLite 比较宽松会放行，但别养成依赖它的习惯）。
+**逻辑执行顺序**（写的顺序和执行的顺序不一样）：`FROM` → `WHERE` → `GROUP BY` → `HAVING` → `SELECT` → `ORDER BY` → `LIMIT`。这解释了很多「为什么报错」：比如 **WHERE 里不能直接用 SELECT 里起的别名**（Oracle、SQL Server 会报错，因为执行 WHERE 时别名还没产生；SQLite 比较宽松会放行，但别养成依赖它的习惯）。
+
+**格式不影响结果：** SQL 不看空格、换行和缩进，只认关键词和顺序；引号里的空格例外（`'OPEN '` 和 `'OPEN'` 不同）。注释有两种：`--` 一直到行尾，`/* … */` 到结束符为止。
 
 ### NULL：最容易出错的地方
 
@@ -94,10 +95,10 @@ unit = {
 
 """ + C_NULL + r"""
 
-**读输出：**
+**读结果：**
 
 - `country <> 'SG'` 只返回 2 行（MY 的两个客户），`Foxtrot Store`（国家是 NULL）**悄悄消失了**：因为 `NULL <> 'SG'` 是未知，不是真。想要「不是 SG 的，包括没填的」要写 `country <> 'SG' OR country IS NULL`。
-- `NULL = NULL` 的结果是 NULL（显示为 `NULL`），而 `NULL IS NULL` 是 1（真）。
+- `NULL = NULL` 的结果是 NULL（显示为 `NULL`），而 `NULL IS NULL` 是 1（真）。这种「把判断直接放进 SELECT、显示成 1 / 0」是 SQLite 和 MySQL 的写法，**SQL Server 不允许**，要写成 `CASE WHEN x IS NULL THEN 1 ELSE 0 END`。判断空值最常见的用法还是放在 WHERE 里过滤。
 - `COUNT(*)` 数所有行（6），`COUNT(country)` 只数**不是 NULL** 的行（5）。第 2 节会再用到。
 
 **排查时的第一反应：** 数据对不上，先想「是不是有 NULL」。**Oracle 额外的坑**：Oracle 把**空字符串 `''` 当成 NULL**，SQLite 和多数数据库不是。
@@ -106,17 +107,17 @@ unit = {
 
 """ + C_FILTER + r"""
 
-**读输出：**
+**读结果：**
 
 - `LIKE 'BP%'`：`%` 代表任意多个字符，查出 BP100、BP200 两个产品。`_` 代表恰好一个字符。
-- `BETWEEN '2026-09-03' AND '2026-09-15'` **包含两端**，所以 09-03 和 09-15 的订单都在；再加 `status IN ('OPEN','SHIPPED')` 去掉 CANCELLED，剩 4 张（102、103、104、106）。**注意：** 这里日期是文本 `YYYY-MM-DD`，字母顺序刚好等于时间顺序；Oracle 里日期是真正的日期类型，要用 `DATE '2026-09-03'` 或 `TO_DATE`，第 8 节讲。
+- `BETWEEN '2026-09-03' AND '2026-09-15'` **包含两端**，所以 09-03 和 09-15 的订单都在；再加 `status IN ('OPEN','SHIPPED')` 去掉 CANCELLED，剩 4 张（102、103、104、106）。**注意：** 这里日期是文本 `YYYY-MM-DD`，字母顺序刚好等于时间顺序；Oracle、SQL Server 里日期通常是真正的日期类型，Oracle 要用 `DATE '2026-09-03'` 或 `TO_DATE`，第 8 节讲。
 - `DISTINCT` 去掉重复，库存状态只有 AVAIL 和 QUAR（隔离）两种。
 
 ### 用 CASE 生成新列
 
 """ + C_CASE + r"""
 
-**读输出：** 先算出每行金额 `qty * unit_price`，再用 `CASE WHEN` 按金额分档：900 元那行是 `big`，350 元是 `small`，其余 `mid`。`AS amount`、`AS size` 是**别名**，只是给结果列起的名字。`CASE` 按顺序判断，**第一个成立的分支生效**，所以大的条件要放前面。
+**读结果：** 先算出每行金额 `qty * unit_price`，再用 `CASE WHEN` 按金额分档：900 元那行是 `big`，350 元是 `small`，其余 `mid`。`AS amount`、`AS size` 是**别名**，只是给结果列起的名字。`CASE` 按顺序判断，**第一个成立的分支生效**，所以大的条件要放前面。
 
 ### 对照你的工作：口头需求变成查询
 
@@ -137,9 +138,7 @@ unit = {
 2. **NULL 是「不知道」：比较只能用 IS NULL；`<>` 和 `NOT IN` 会漏掉 NULL 行；COUNT(列) 不数 NULL；Oracle 把空字符串当 NULL。**
 3. **动手之前先问清口径：哪张表、什么状态、什么范围、空值怎么算。**
 """),
-  THINK("**（实践）** 写一条查询：列出订单明细中 `qty >= 10` 的行，显示订单号、SKU、数量，按数量从大到小排序。再改一下，只要前 3 行。", r"""
-参考：`SELECT order_id, sku, qty FROM order_lines WHERE qty >= 10 ORDER BY qty DESC LIMIT 3`。前 3 行是数量 100、50、30 的明细。注意 `ORDER BY ... DESC` 是从大到小，不写默认从小到大（ASC）。Oracle 里把 `LIMIT 3` 换成 `FETCH FIRST 3 ROWS ONLY`。
-"""),
+  T(r"""### 练一练""" + X_TOP3),
   THINK("**（概念辨析）** 为什么 `WHERE country = NULL` 一行都查不出来？应该怎么写？", r"""
 因为任何值和 NULL 做 `=` 比较的结果都是未知，不是真，WHERE 只保留真，所以一行都不返回，也**不会报错**，这让它特别隐蔽。要写 `WHERE country IS NULL`。
 """),
@@ -186,4 +185,4 @@ unit = {
 retarget(unit, [1, 0, 2, 3, 1])
 
 if __name__ == '__main__':
-    dump(unit, "sql-0", "u01-select-null.json", n_questions=5)
+    save(unit, "u01-select-null.json")

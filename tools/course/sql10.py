@@ -1,80 +1,115 @@
 """sql-0 第 10 节：面试实战（下）进阶题"""
 from sqllib import *
 
-nb = Notebook()
-C_DB = nb.cell(SETUP_DATA)
-C_Q = nb.cell(SETUP_Q)
+LOGINS = """DROP TABLE IF EXISTS logins;
+CREATE TABLE logins(user_id TEXT, d TEXT);
+INSERT INTO logins VALUES ('u1','2026-09-01'),('u1','2026-09-02'),('u1','2026-09-03'),('u1','2026-09-05'),
+  ('u2','2026-09-01'),('u2','2026-09-03'),('u2','2026-09-04'),('u2','2026-09-05'),('u2','2026-09-06'),
+  ('u3','2026-09-02');"""
+ISLANDS = """WITH x AS (SELECT DISTINCT user_id, d FROM logins),
+     g AS (SELECT user_id, d,
+                  date(d, '-' || ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY d) || ' day') AS grp
+           FROM x)"""
+C_LOGIN = lab(
+ ("建登录表 logins", LOGINS + "\nSELECT * FROM logins ORDER BY user_id, d;"),
+ ("连续登录至少 3 天", ISLANDS + """
+SELECT user_id, MIN(d) AS start_d, MAX(d) AS end_d, COUNT(*) AS days
+FROM g
+GROUP BY user_id, grp
+HAVING COUNT(*) >= 3
+ORDER BY user_id;"""))
 
-C_LOGIN = nb.cell('''
-db.execute("CREATE TABLE logins(user_id TEXT, d TEXT)")
-db.executemany("INSERT INTO logins VALUES (?,?)", [
-    ("u1","2026-09-01"),("u1","2026-09-02"),("u1","2026-09-03"),("u1","2026-09-05"),
-    ("u2","2026-09-01"),("u2","2026-09-03"),("u2","2026-09-04"),("u2","2026-09-05"),("u2","2026-09-06"),
-    ("u3","2026-09-02")])
-q("""WITH x AS (SELECT DISTINCT user_id, d FROM logins),
-         g AS (SELECT user_id, d,
-                      date(d, '-' || ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY d) || ' day') AS grp
-               FROM x)
-     SELECT user_id, MIN(d) AS start_d, MAX(d) AS end_d, COUNT(*) AS days
-     FROM g GROUP BY user_id, grp HAVING COUNT(*) >= 3 ORDER BY user_id""")
-''')
+C_BOM = lab(
+ ("建物料清单表 bom", """DROP TABLE IF EXISTS bom;
+CREATE TABLE bom(parent TEXT, child TEXT, qty INT);
+INSERT INTO bom VALUES ('KIT-A','UNIT-A',1),('KIT-A','CUFF-A',1),('KIT-A','BATT',4),
+                       ('CUFF-A','FABRIC',2),('CUFF-A','TUBE',1);
+SELECT * FROM bom;"""),
+ ("递归展开：做 10 套 KIT-A 需要多少底层零件", """WITH RECURSIVE tree(item, qty_per_kit, lvl) AS (
+    SELECT 'KIT-A', 1, 0
+    UNION ALL
+    SELECT b.child, t.qty_per_kit * b.qty, t.lvl + 1
+    FROM tree t
+    JOIN bom b ON b.parent = t.item
+)
+SELECT item, qty_per_kit * 10 AS need_for_10_kits, lvl
+FROM tree
+WHERE item NOT IN (SELECT parent FROM bom)
+ORDER BY item;"""))
 
-C_BOM = nb.cell('''
-db.execute("CREATE TABLE bom(parent TEXT, child TEXT, qty INT)")
-db.executemany("INSERT INTO bom VALUES (?,?,?)", [
-    ("KIT-A","UNIT-A",1),("KIT-A","CUFF-A",1),("KIT-A","BATT",4),
-    ("CUFF-A","FABRIC",2),("CUFF-A","TUBE",1)])
-q("""WITH RECURSIVE tree(item, qty_per_kit, lvl) AS (
-         SELECT 'KIT-A', 1, 0
-         UNION ALL
-         SELECT b.child, t.qty_per_kit * b.qty, t.lvl + 1
-         FROM tree t JOIN bom b ON b.parent = t.item)
-     SELECT item, qty_per_kit * 10 AS need_for_10_kits, lvl
-     FROM tree WHERE item NOT IN (SELECT parent FROM bom) ORDER BY item""")
-''')
-
-C_CAL = nb.cell('''
-db.execute("CREATE TABLE daily_sales(d TEXT, amt REAL)")
-db.executemany("INSERT INTO daily_sales VALUES (?,?)", [
-    ("2026-09-01",100),("2026-09-02",120),("2026-09-04",90),("2026-09-07",150)])
 CAL = """WITH RECURSIVE cal(d) AS (
-    SELECT '2026-09-01' UNION ALL SELECT date(d, '+1 day') FROM cal WHERE d < '2026-09-07')"""
-print("没有销售记录的日期：")
-q(CAL + " SELECT cal.d FROM cal LEFT JOIN daily_sales s ON s.d = cal.d WHERE s.d IS NULL")
-''')
+    SELECT '2026-09-01'
+    UNION ALL
+    SELECT date(d, '+1 day') FROM cal WHERE d < '2026-09-07'
+)"""
+C_CAL = lab(
+ ("建每日销售表 daily_sales", """DROP TABLE IF EXISTS daily_sales;
+CREATE TABLE daily_sales(d TEXT, amt REAL);
+INSERT INTO daily_sales VALUES ('2026-09-01',100),('2026-09-02',120),('2026-09-04',90),('2026-09-07',150);
+SELECT * FROM daily_sales;"""),
+ ("没有销售记录的日期", CAL + """
+SELECT cal.d
+FROM cal
+LEFT JOIN daily_sales s ON s.d = cal.d
+WHERE s.d IS NULL;"""))
 
-C_MA = nb.cell('''
-q(CAL + """, f AS (SELECT cal.d, COALESCE(s.amt, 0) AS amt
-                  FROM cal LEFT JOIN daily_sales s ON s.d = cal.d)
-     SELECT d, amt,
-            ROUND(AVG(amt) OVER (ORDER BY d ROWS BETWEEN 2 PRECEDING AND CURRENT ROW), 1) AS ma3
-     FROM f ORDER BY d""")
-''')
+C_MA = lab(
+ ("补全日期后的 3 日移动平均", CAL + """,
+f AS (SELECT cal.d, COALESCE(s.amt, 0) AS amt
+      FROM cal LEFT JOIN daily_sales s ON s.d = cal.d)
+SELECT d, amt,
+       ROUND(AVG(amt) OVER (ORDER BY d ROWS BETWEEN 2 PRECEDING AND CURRENT ROW), 1) AS ma3
+FROM f
+ORDER BY d;"""))
 
-C_MED = nb.cell('''
-OA = """WITH oa AS (
+C_MED = lab(
+ ("订单金额的中位数", """WITH oa AS (
     SELECT o.order_id, SUM(ol.qty * ol.unit_price) AS amount
-    FROM orders o JOIN order_lines ol ON ol.order_id = o.order_id
-    GROUP BY o.order_id)"""
-q(OA + """
-  SELECT AVG(amount) AS median_amount FROM (
-      SELECT amount, ROW_NUMBER() OVER (ORDER BY amount) AS rn, COUNT(*) OVER () AS n FROM oa)
-  WHERE rn IN ((n + 1) / 2, (n + 2) / 2)""")
-''')
+    FROM orders o
+    JOIN order_lines ol ON ol.order_id = o.order_id
+    GROUP BY o.order_id
+)
+SELECT AVG(amount) AS median_amount
+FROM (SELECT amount,
+             ROW_NUMBER() OVER (ORDER BY amount) AS rn,
+             COUNT(*) OVER () AS n
+      FROM oa) AS t
+WHERE rn IN ((n + 1) / 2, (n + 2) / 2);"""))
 
-C_FIFO = nb.cell('''
-db.execute("CREATE TABLE supply(batch TEXT, qty INT)")
-db.execute("CREATE TABLE demand(doc TEXT, qty INT)")
-db.executemany("INSERT INTO supply VALUES (?,?)", [("B1",50),("B2",30),("B3",40)])
-db.executemany("INSERT INTO demand VALUES (?,?)", [("D1",40),("D2",50),("D3",20)])
-q("""WITH s AS (SELECT batch, SUM(qty) OVER (ORDER BY batch) - qty AS s_start,
-                      SUM(qty) OVER (ORDER BY batch) AS s_end FROM supply),
-         d AS (SELECT doc,   SUM(qty) OVER (ORDER BY doc) - qty AS d_start,
-                      SUM(qty) OVER (ORDER BY doc) AS d_end FROM demand)
-     SELECT d.doc, s.batch, MIN(s_end, d_end) - MAX(s_start, d_start) AS alloc_qty
-     FROM d JOIN s ON s.s_start < d.d_end AND d.d_start < s.s_end
-     ORDER BY d.doc, s.batch""")
-''')
+C_FIFO = lab(
+ ("建供应表 supply 和需求表 demand", """DROP TABLE IF EXISTS supply;
+DROP TABLE IF EXISTS demand;
+CREATE TABLE supply(batch TEXT, qty INT);
+CREATE TABLE demand(doc TEXT, qty INT);
+INSERT INTO supply VALUES ('B1',50),('B2',30),('B3',40);
+INSERT INTO demand VALUES ('D1',40),('D2',50),('D3',20);
+SELECT 'supply' AS t, batch AS id, qty FROM supply
+UNION ALL
+SELECT 'demand', doc, qty FROM demand;"""),
+ ("先进先出分配", """WITH s AS (SELECT batch,
+                  SUM(qty) OVER (ORDER BY batch) - qty AS s_start,
+                  SUM(qty) OVER (ORDER BY batch)       AS s_end
+           FROM supply),
+     d AS (SELECT doc,
+                  SUM(qty) OVER (ORDER BY doc) - qty AS d_start,
+                  SUM(qty) OVER (ORDER BY doc)       AS d_end
+           FROM demand)
+SELECT d.doc, s.batch,
+       MIN(s_end, d_end) - MAX(s_start, d_start) AS alloc_qty
+FROM d
+JOIN s ON s.s_start < d.d_end AND d.d_start < s.s_end
+ORDER BY d.doc, s.batch;"""))
+
+X_LONG = ex(10, "每个用户最长的连续登录天数",
+ "用上面的 `logins` 表，找出每个用户**最长**的连续登录天数，返回 `user_id`、`longest`。",
+ ISLANDS + """,
+s AS (SELECT user_id, grp, COUNT(*) AS days FROM g GROUP BY user_id, grp)
+SELECT user_id, MAX(days) AS longest
+FROM s
+GROUP BY user_id;""",
+ hint="沿用第 1 题「日期减行号」的分组，但不要 HAVING；先算每段有几天，再对每个用户取 MAX。",
+ explain="结果 u1 是 3，u2 是 4，u3 是 1。「先分组、再对分组结果聚合」是处理连续问题的通用结构。",
+ setup=LOGINS)
 
 unit = {
  "id": "u10",
@@ -97,8 +132,8 @@ unit = {
 
 > **说明：** 和上一节一样，这些题型来自我对常见面试题的整理，不是某家公司的真题；窗口函数和递归写法我在 SQLite 里运行验证过，Oracle 的写法按官方文档整理，没有在 Oracle 上逐条运行过。
 
-""" + C_DB + r"""
-""" + C_Q + r"""
+
+
 
 **本节安排（约 50 分钟）**：导读（3 分钟）→ 六道题各约 7 分钟（42 分钟）→ 没见过的题怎么办与总结（5 分钟）。
 
@@ -110,7 +145,7 @@ unit = {
 
 """ + C_LOGIN + r"""
 
-**读输出：** u1 的 9 月 1、2、3 日连续 3 天；u2 的 9 月 3 日到 6 日连续 4 天（9 月 1 日单独一天，被 `HAVING` 筛掉了）；u3 只有一天，不满足。**为什么先 `DISTINCT`：** 同一天登录多次会让编号错位，先去重是这类题的必要步骤，也是常见追问。**Oracle：** 日期和数字可以直接相减，写成 `d - ROW_NUMBER() OVER (...)`，不需要 `date(…)` 函数。**变形：** 「连续缺货的天数」「连续达标的月份」「连续 3 次订单失败」都是同一个套路。
+**读结果：** u1 的 9 月 1、2、3 日连续 3 天；u2 的 9 月 3 日到 6 日连续 4 天（9 月 1 日单独一天，被 `HAVING` 筛掉了）；u3 只有一天，不满足。**为什么先 `DISTINCT`：** 同一天登录多次会让编号错位，先去重是这类题的必要步骤，也是常见追问。**Oracle：** 日期和数字可以直接相减，写成 `d - ROW_NUMBER() OVER (...)`，不需要 `date(…)` 函数；**SQL Server：** `DATEADD(day, -ROW_NUMBER() OVER (…), d)`。**变形：** 「连续缺货的天数」「连续达标的月份」「连续 3 次订单失败」都是同一个套路。
 
 ### 第 2 题：递归展开物料清单 (BOM)
 
@@ -120,7 +155,7 @@ unit = {
 
 """ + C_BOM + r"""
 
-**读输出：** 底层零件（不再作为父件的）：BATT 需要 40，FABRIC 20，TUBE 10，UNIT-A 10。CUFF-A 是中间件，所以被 `WHERE item NOT IN (SELECT parent …)` 过滤掉了（这里 `parent` 列没有 NULL，所以 NOT IN 是安全的；第 4 节讲过它的陷阱）。**追问：如果数据里有循环引用（A 包含 B，B 又包含 A）会怎样？** 递归会无限进行。办法：加层数上限（`WHERE lvl < 10`）、记录已走过的路径、或在 Oracle 里用 `CYCLE` 子句。**Oracle：** 递归 `WITH` **不写 `RECURSIVE` 这个关键字**，列名写在 `WITH tree(item, qty_per_kit, lvl) AS (…)` 里；Oracle 还有传统的 `START WITH … CONNECT BY PRIOR …` 写法，在老代码里很常见。你可能在 JDE 或其他 ERP 里遇到物料清单，所以这一题值得熟悉。
+**读结果：** 底层零件（不再作为父件的）：BATT 需要 40，FABRIC 20，TUBE 10，UNIT-A 10。CUFF-A 是中间件，所以被 `WHERE item NOT IN (SELECT parent …)` 过滤掉了（这里 `parent` 列没有 NULL，所以 NOT IN 是安全的；第 4 节讲过它的陷阱）。**追问：如果数据里有循环引用（A 包含 B，B 又包含 A）会怎样？** 递归会无限进行。办法：加层数上限（`WHERE lvl < 10`）、记录已走过的路径、或在 Oracle 里用 `CYCLE` 子句。**Oracle 和 SQL Server：** 递归 `WITH` 都**不写 `RECURSIVE` 这个关键字**（SQL Server 默认最多递归 100 层，超过要在语句末尾加 `OPTION (MAXRECURSION n)`），列名写在 `WITH tree(item, qty_per_kit, lvl) AS (…)` 里；Oracle 还有传统的 `START WITH … CONNECT BY PRIOR …` 写法，在老代码里很常见。你可能在 JDE 或其他 ERP 里遇到物料清单，所以这一题值得熟悉。
 
 ### 第 3 题：补全缺失的日期
 
@@ -130,7 +165,7 @@ unit = {
 
 """ + C_CAL + r"""
 
-**读输出：** 销售表里有 1、2、4、7 日，所以 3、5、6 日是缺失的。日历用递归 CTE 生成，每次加一天，直到 9 月 7 日。**Oracle：** 可以用 `SELECT DATE '2026-09-01' + LEVEL - 1 FROM DUAL CONNECT BY LEVEL <= 7` 生成日历。**这个技巧是很多题的基础**，比如下面的移动平均。
+**读结果：** 销售表里有 1、2、4、7 日，所以 3、5、6 日是缺失的。日历用递归 CTE 生成，每次加一天，直到 9 月 7 日。**Oracle：** 可以用 `SELECT DATE '2026-09-01' + LEVEL - 1 FROM DUAL CONNECT BY LEVEL <= 7` 生成日历；**SQL Server：** 同样用递归 CTE，每次 `DATEADD(day, 1, d)`。**这个技巧是很多题的基础**，比如下面的移动平均。
 
 ### 第 4 题：移动平均，并区分「3 行」和「3 天」
 
@@ -138,7 +173,7 @@ unit = {
 
 """ + C_MA + r"""
 
-**读输出：** 先用日历补全日期，缺失日销售额记 0，再用 `ROWS BETWEEN 2 PRECEDING AND CURRENT ROW` 取「本行和前面 2 行」求平均。前两行因为前面不够 2 行，所以是用已有的行平均（第一天 100，第二天 110）。**关键区别：** 窗口框架算的是**行数**，不是天数。**如果没有先补全日期**，缺失的日子没有行，「前 2 行」就会跨过缺口，实际覆盖的天数不止 3 天，算出来的就不是真正的「3 日」平均。这是面试里很容易被抓住的错误。**追问：** `ROWS` 和 `RANGE` 的区别？`ROWS` 按物理行数，`RANGE` 按排序列的值（并列的值被一起算）。
+**读结果：** 先用日历补全日期，缺失日销售额记 0，再用 `ROWS BETWEEN 2 PRECEDING AND CURRENT ROW` 取「本行和前面 2 行」求平均。前两行因为前面不够 2 行，所以是用已有的行平均（第一天 100，第二天 110）。**关键区别：** 窗口框架算的是**行数**，不是天数。**如果没有先补全日期**，缺失的日子没有行，「前 2 行」就会跨过缺口，实际覆盖的天数不止 3 天，算出来的就不是真正的「3 日」平均。这是面试里很容易被抓住的错误。**追问：** `ROWS` 和 `RANGE` 的区别？`ROWS` 按物理行数，`RANGE` 按排序列的值（并列的值被一起算）。
 
 ### 第 5 题：中位数
 
@@ -146,7 +181,7 @@ unit = {
 
 """ + C_MED + r"""
 
-**读输出：** 9 张订单金额从小到大排列，第 5 个就是中位数，800。写法：给每行编号，并数出总行数 n；如果 n 是奇数，`(n+1)/2` 和 `(n+2)/2`（整数除法）是同一个位置；如果 n 是偶数，就是中间两个位置，对这两个值取平均。**Oracle：** 直接有 `MEDIAN(amount)` 函数，也可以用 `PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY amount)`。**追问：为什么业务上常用中位数而不是平均值？** 因为中位数不受极端值影响，比如订单金额里有一两张特别大的单，平均值会被拉高。
+**读结果：** 9 张订单金额从小到大排列，第 5 个就是中位数，800。写法：给每行编号，并数出总行数 n；如果 n 是奇数，`(n+1)/2` 和 `(n+2)/2`（整数除法）是同一个位置；如果 n 是偶数，就是中间两个位置，对这两个值取平均。**Oracle：** 直接有 `MEDIAN(amount)` 函数，也可以用 `PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY amount)`；**SQL Server** 也有 `PERCENTILE_CONT`，但要写成窗口函数 `PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY amount) OVER ()`，每行返回同一个中位数，外面加 `DISTINCT` 或取 `TOP 1`。**追问：为什么业务上常用中位数而不是平均值？** 因为中位数不受极端值影响，比如订单金额里有一两张特别大的单，平均值会被拉高。
 
 ### 第 6 题：先进先出 (FIFO) 分配
 
@@ -156,7 +191,7 @@ unit = {
 
 """ + C_FIFO + r"""
 
-**读输出：** D1 需要 40，全部来自 B1；D2 需要 50，先拿 B1 剩下的 10，再拿 B2 的 30，不够再拿 B3 的 10；D3 需要 20，来自 B3。总需求 110 小于总库存 120，所以都满足了。`JOIN` 的条件 `s_start < d_end AND d_start < s_end` 是「两个区间有重叠」的标准写法。**Oracle：** 求较小值和较大值用 `LEAST` 和 `GREATEST`，不是 `MIN` / `MAX`（后两个在 Oracle 里只能做聚合）。**这类题把供应链业务和 SQL 结合，如果面试官看到你的背景，这是一个很好的「我真的懂业务」的展示机会。** 如果需求大于总库存，最后一张需求会拿不满，答案里自然只显示能分配的部分。
+**读结果：** D1 需要 40，全部来自 B1；D2 需要 50，先拿 B1 剩下的 10，再拿 B2 的 30，不够再拿 B3 的 10；D3 需要 20，来自 B3。总需求 110 小于总库存 120，所以都满足了。`JOIN` 的条件 `s_start < d_end AND d_start < s_end` 是「两个区间有重叠」的标准写法。**Oracle：** 求较小值和较大值用 `LEAST` 和 `GREATEST`，不是 `MIN` / `MAX`（后两个在 Oracle 里只能做聚合）；**SQL Server** 2022 版起也有 `LEAST` / `GREATEST`，旧版本写 `CASE WHEN s_end < d_end THEN s_end ELSE d_end END`。**这类题把供应链业务和 SQL 结合，如果面试官看到你的背景，这是一个很好的「我真的懂业务」的展示机会。** 如果需求大于总库存，最后一张需求会拿不满，答案里自然只显示能分配的部分。
 
 ### 遇到没见过的题怎么办
 
@@ -176,9 +211,7 @@ unit = {
 2. **树形结构用递归 CTE（Oracle 里不写 RECURSIVE，或用 CONNECT BY），要想到循环引用；中位数在 Oracle 里直接用 MEDIAN。**
 3. **先进先出分配 = 供应和需求各排成数轴，区间重叠长度就是分配量；没见过的题，把思考过程说出来。**
 """),
-  THINK("**（实践）** 把第 1 题改成：找出每个用户**最长**的连续登录天数。提示：在分组结果上再做一次聚合。", r"""
-把第 1 题里的 `HAVING COUNT(*) >= 3` 去掉，作为子查询，外层 `SELECT user_id, MAX(days) AS longest FROM (…) GROUP BY user_id`。结果 u1 是 3，u2 是 4，u3 是 1。这说明「先分组、再对分组结果聚合」是处理连续问题的通用结构。
-"""),
+  T(r"""### 练一练""" + X_LONG),
   THINK("**（概念辨析）** 为什么没有先补全日期就算 3 日移动平均是错的？举个例子。", r"""
 窗口框架 `ROWS BETWEEN 2 PRECEDING AND CURRENT ROW` 数的是行，不是日历上的天。如果 9 月 3 日没有数据，9 月 4 日这行的「前 2 行」就是 9 月 2 日和 9 月 1 日，覆盖了 4 天，却当成 3 天来平均。先用日历补全并把缺失日记成 0（或按业务决定是否记 0），每一行才对应一天。
 """),
@@ -226,4 +259,4 @@ unit = {
 retarget(unit, [3, 0, 2, 1, 3])
 
 if __name__ == '__main__':
-    dump(unit, "sql-0", "u10-interview-2.json", n_questions=5)
+    save(unit, "u10-interview-2.json")

@@ -1,5 +1,15 @@
 # 改动日志 (Changelog)
 
+## 2026-12-07 — sql-0「SQL 实战」改成直接写 SQL，并审核内容（补 SQL Server 写法）
+- 所有代码块从「Python + sqlite3 + q() 辅助函数」改成 `sql-lab` 块：页面里直接写 SQL、点「▶ 运行」，结果显示成表格，不再需要下载 Python 环境（Pyodide）。原来一个代码块里的几条查询拆成几个可以单独运行的例子（共 83 个），讲义里的「读输出」改为「读结果」，所有数字都和页面里实际运行的结果核对过。
+- 每节最上面有「练习数据库（5 张表）」：列说明和前 3 行（第 1 节展开，其余收起）。原来用 Python 做的事改成纯 SQL：临时插入 / 回滚改成 `BEGIN … ROLLBACK` 或自带数据的 CTE（`UNION ALL` 临时加一行），暂存表用 `DROP TABLE IF EXISTS` 开头，都能重复运行；影响行数用 `changes()`；索引那段改看 `EXPLAIN QUERY PLAN` 的 SCAN / SEARCH；JDE 日期换算改用 SQL。
+- 每节的「（实践）」想一想改成可以自动判对错的练习题（共 9 道，u06 改数据、u08 Oracle 改写两道仍是想一想）。
+- 内容修正：u05 / u09 的订单金额 CTE 原来只 `GROUP BY o.order_id` 却选了 `cust_id`、`order_date`（SQL Server、Oracle 会报错），改为写全；`FROM (子查询)` 一律加别名（SQL Server 必须）；u03 的 `GROUP BY c.cust_id` 补上 `c.name`。u08 写法对照表加 SQL Server 一列（取前几行、ISNULL、日期函数、拼接、子查询别名、把判断放进 SELECT、递归 CTE、LEAST / GREATEST、rowid 等），标题改为「换成 Oracle / SQL Server …」；u01、u02、u04、u06、u07、u09、u10 在讲到方言差异的地方补了 SQL Server 写法（`@@ROWCOUNT`、`BEGIN TRANSACTION`、2627 主键错误、`FULL OUTER JOIN`、`VALUES` 派生表、用 ROW_NUMBER 的 CTE 删除重复、`DATEADD`、`MAXRECURSION`、`PERCENTILE_CONT … OVER ()` 等）。u08 去掉了「你的简历说你有 2 年 Oracle 经验」这句（和现在的简历对不上），改成中性说法。
+- `sql-lab` 块新增：表说明可默认收起（`case.collapsed`）、答案下方的讲解（`explain`）、练习题的临时表（`setup`，运行和判题前先建好）、语句中途报错时自动 `ROLLBACK`。
+- `sql-case` u01 补充：WHERE 里用 SELECT 别名在 SQLite 里能放行，SQL Server / Oracle 会报错。
+- 修改：`js/study/sqllab.js`、`tools/course/sqllib.py`（练习库 `DB_SQL`、`lab()` / `ex()` / `save()`，不再用 Notebook）、`tools/course/sql01.py`–`sql10.py`、`courses/sql-0/`（10 个小节 JSON、`course.json`、新增 `db.sql`）、`tools/course/sqlcase/build.py`、`courses/sql-case/u01.json`。重新生成：`cd tools/course && python3 sql01.py`（逐节）。
+- 验证：本地浏览器逐节运行了 sql-0 的 83 个例子（只有故意演示主键重复的那一句报错）和 9 道练习（全部判对），重置数据库后练习仍能运行；sql-case 26 道题回归通过。没有登录实测整个学习区页面。未提交、推送或发布。
+
 ## 2026-12-07 — 新增「SQL 面试冲刺：速查 + Case Study 练习」课（手机上能直接写 SQL、自动判对错）
 - 新增课程 `sql-case`（选修，面试标签，排在 `sql-0` 后面），7 节：u01–u02 SQL 速查（查询骨架、WHERE / IS NULL、排序、格式与注释、聚合与 GROUP BY；HAVING、JOIN、CASE WHEN、CTE / 临时表 / 哪些语句会改表、窗口函数与 LAG、日期写法对照），u03–u07 三个 case study（销售表现、库存与补货、客户与配送），共 26 道练习题（易 → 难）+ 16 个示例。讲解中文配英文术语，题目中英双语；参考答案是 SQLite 写法，和 SQL Server 不同的地方单独注明。每节 2–3 道小测验。
 - 新内容块 `sql-lab`：每道题显示考点、难度、预期结果（前 2 行）、编辑框和「▶ 运行 / 检查答案 / 提示 / 看答案」；case 开头列出每张表的列说明和前 3 行样例；示例进页面自动运行一次，可改、可「恢复示例」；本页底部可「重置数据库」。判题比较列数、行数和每行的值（数字保留 2 位小数），`ordered` 的题还比较顺序。
