@@ -1,0 +1,433 @@
+{
+ "id": "u01",
+ "title": "做题时遇到的（25 词）",
+ "en": "Familiar words, unfamiliar meanings · from practice questions",
+ "minutes": 30,
+ "objectives": [
+  "分清每个词的**常见意思**和 GRE 里考的**不常见意思**",
+  "读例句，体会这个意思在句子里怎么用，遇到时能马上反应过来",
+  "做完 5 道小测验：选项里会故意放常见意思，别被它带走"
+ ],
+ "blocks": [
+  {
+   "type": "vocab",
+   "items": [
+    {
+     "w": "draw",
+     "pos": "v.",
+     "common": "画，拉",
+     "zh": "吸引，引来",
+     "en": "to attract or bring in",
+     "ex": [
+      {
+       "en": "Publicity surrounding celebrities’ donations to charity is often greeted with cynicism, but a study of celebrity donation shows that they do [[draw]] other donations.",
+       "zh": "名人捐款的宣传常被冷眼看待，但一项研究表明，名人捐款确实能带动其他人捐款。",
+       "src": "张巍填空 · 选两个（elicit / draw）"
+      }
+     ]
+    },
+    {
+     "w": "manifest",
+     "pos": "v.",
+     "common": "（adj.）明显的",
+     "zh": "显现，表现出",
+     "en": "to show or display clearly",
+     "ex": [
+      {
+       "en": "Aerial viewings of the gigantic stone horse attributed to the Native American Quechuan people fail to [[manifest]] the considerable artistry required to create the piece: the horse appears crudely constructed unless carefully examined from the ground.",
+       "zh": "从空中看那匹巨型石马，看不出制作它所需的高超技艺：除非在地面上仔细看，否则它显得做工粗糙。",
+       "src": "张巍填空 · 选两个（reveal / manifest）"
+      }
+     ]
+    },
+    {
+     "w": "import",
+     "pos": "n.",
+     "common": "进口",
+     "zh": "重要性，意义",
+     "en": "importance or significance",
+     "ex": [
+      {
+       "en": "From sentence to story, she narrates with great skill and deliberation, so that the reader soon relaxes in the assurance that a hint or a brushstroke delivered in chapter 1 will be given [[import]] before the novel comes to an end.",
+       "zh": "她叙事技巧高超、深思熟虑，读者很快就能放心：第一章里埋下的线索或一笔描写，在小说结束前都会被赋予意义。",
+       "src": "张巍填空 · 三空（master / deliberation / given import）"
+      }
+     ]
+    },
+    {
+     "w": "maintain",
+     "pos": "v.",
+     "common": "维持，保养",
+     "zh": "坚称，坚持认为（maintain that …）",
+     "en": "to state firmly that something is true",
+     "ex": [
+      {
+       "en": "Although its director [[maintains]] that the movie uses a documentary approach in portraying the famous sit-down strike, in practice its characters are heavily fictionalized and fall into familiar Hollywood types.",
+       "zh": "虽然导演坚称这部电影用纪录片手法表现那场著名的静坐罢工，但实际上角色高度虚构，都是好莱坞的老套路。",
+       "src": "张巍填空 · 选两个（asserts / maintains）"
+      }
+     ]
+    },
+    {
+     "w": "original",
+     "pos": "adj./n.",
+     "common": "最初的",
+     "zh": "原创的，新颖的；原创之作",
+     "en": "new and inventive; not copied",
+     "ex": [
+      {
+       "en": "There is frequently a protracted time interval between the introduction of an innovative musical composition and its public acceptance; the concert-going public often spurns the [[original]] in favor of the familiar for a prolonged period.",
+       "zh": "创新的音乐作品从问世到被大众接受，往往要隔很久；听音乐会的人常常长期排斥新作品，偏爱熟悉的东西。",
+       "src": "张巍填空 · 选两个（novel / original）"
+      }
+     ]
+    },
+    {
+     "w": "content",
+     "pos": "adj.",
+     "common": "（n.）内容",
+     "zh": "满足的，甘愿的（content to do）；读作 con-TENT",
+     "en": "willing to accept something; satisfied",
+     "ex": [
+      {
+       "en": "Not only was this writer [[content]] to leave the reading public in the dark, she seems to have relished the role of trickster, seeding her works with apparent clues that led nowhere.",
+       "zh": "这位作家不仅甘愿让读者蒙在鼓里，似乎还很享受扮演捣蛋鬼，在作品里埋下看似线索、其实什么也指不向的东西。",
+       "src": "张巍填空 · 选两个（relished / delighted in）"
+      }
+     ]
+    },
+    {
+     "w": "anticipate",
+     "pos": "v.",
+     "common": "期待，预计",
+     "zh": "预示；先于……出现",
+     "en": "to come before and foreshadow something",
+     "ex": [
+      {
+       "en": "Even if the story now seems a surprisingly innocuous overture to the author’s later, more fully developed narrations, it [[anticipates]] some of the key traits of those bleaker tales.",
+       "zh": "即便这个故事现在看来是作者后期成熟作品的一个出奇温和的开端，它也已经预示了那些更阴暗故事的一些关键特点。",
+       "src": "张巍填空 · 选两个（anticipates / prefigures）"
+      }
+     ]
+    },
+    {
+     "w": "resigned",
+     "pos": "adj.",
+     "common": "（resign）辞职",
+     "zh": "无奈接受的，听天由命的（resigned to）",
+     "en": "accepting something unpleasant that cannot be changed",
+     "ex": [
+      {
+       "en": "Though humanitarian emergencies are frequent features of television news, such exposure seldom galvanizes the public, which rather seems [[resigned]] to a sense of impotency.",
+       "zh": "虽然电视新闻经常报道人道主义危机，但这种曝光很少能激励公众行动，公众反而似乎无奈地接受了一种无能为力感。",
+       "src": "张巍填空 · 单选（galvanizes）"
+      }
+     ]
+    },
+    {
+     "w": "decline",
+     "pos": "v.",
+     "common": "下降，衰退",
+     "zh": "拒绝（decline to do）",
+     "en": "to politely refuse",
+     "ex": [
+      {
+       "en": "Some novelists immodestly idealized and exaggerated the significance of their work, but others, [[declining]] to exalt the role of the writer, question a transcendent view of the art.",
+       "zh": "有些小说家毫不谦虚地美化、夸大自己作品的意义，另一些人则拒绝抬高作家的地位，质疑把文学看得超凡脱俗的观点。",
+       "src": "张巍填空 · 单选（declining）"
+      }
+     ]
+    },
+    {
+     "w": "affair",
+     "pos": "n.",
+     "common": "事情，事件；风流韵事",
+     "zh": "（口语）东西，场所，玩意儿",
+     "en": "an object or thing of a particular kind",
+     "ex": [
+      {
+       "en": "But village cinemas quickly became commonplace, even though they were ramshackle [[affairs]] in comparison to the urban picture palaces.",
+       "zh": "但乡村电影院很快就普及了，尽管和城里豪华的电影宫相比，它们只是些简陋破旧的地方。",
+       "src": "张巍填空 · 两空（unconceivable / commonplace）"
+      }
+     ]
+    },
+    {
+     "w": "then",
+     "pos": "adv.",
+     "common": "然后，那时",
+     "zh": "因此，那么（表示推论）",
+     "en": "as a consequence; therefore",
+     "ex": [
+      {
+       "en": "Joshua Gisemba Bagaka found that the pedagogical results of group projects and other engaged learning activities in Kenyan mathematics classrooms were mixed; such activities, [[then]], may not be the best way of improving mathematics education.",
+       "zh": "Bagaka 发现，肯尼亚数学课堂上小组项目等参与式学习活动的教学效果好坏参半；因此，这类活动可能不是改进数学教育的最好办法。",
+       "src": "张巍填空 · 选两个（mixed / inconsistent）"
+      }
+     ]
+    },
+    {
+     "w": "concerned with",
+     "pos": "phr.",
+     "common": "（concerned about）担心",
+     "zh": "关于，涉及，讨论",
+     "en": "about; dealing with",
+     "ex": [
+      {
+       "en": "Because the book is largely [[concerned with]] an examination of various inadequacies often encountered in contemporary thinking, such as an exaggerated appreciation for meaningless coincidence and a credulous acceptance of pseudoscience, much of the writing has a debunking quality to it.",
+       "zh": "这本书主要剖析当代思维中常见的各种缺陷，比如过分看重毫无意义的巧合、轻信伪科学，所以书里很多内容带有揭穿谬误的味道。",
+       "src": "张巍填空 · 两空（inadequacies / debunking）"
+      }
+     ]
+    },
+    {
+     "w": "only too",
+     "pos": "phr.",
+     "common": "（字面）只是太",
+     "zh": "非常，极其（only too eager / happy 巴不得）",
+     "en": "very; extremely",
+     "ex": [
+      {
+       "en": "The media have constantly disparaged the governor’s competence and have found a public [[only too]] eager to applaud their derision.",
+       "zh": "媒体一直贬低州长的能力，而公众也巴不得为媒体的嘲讽叫好。",
+       "src": "张巍填空 · 选两个（mockery / derision）"
+      }
+     ]
+    },
+    {
+     "w": "barring",
+     "pos": "prep.",
+     "common": "（bar）栅栏，阻挡",
+     "zh": "除非，要不是",
+     "en": "except for; unless there is",
+     "ex": [
+      {
+       "en": "[[Barring]] the discovery of new letters, hidden diaries, or the like, fresh information about eminent people is hard to find because their lives have been so intensely scrutinized.",
+       "zh": "除非发现新的信件、藏起来的日记之类，否则很难找到名人的新信息，因为他们的生平已经被研究得非常透彻了。",
+       "src": "张巍填空 · 单选（scrutinized）"
+      }
+     ]
+    },
+    {
+     "w": "modest",
+     "pos": "adj.",
+     "common": "谦虚的",
+     "zh": "朴素的，不张扬的；（数量）不大的",
+     "en": "plain and unpretentious; not large",
+     "ex": [
+      {
+       "en": "The dictator’s gleaming military uniform and imperial paraphernalia sharply contrast with the [[modest]] fashion favored by most other contemporary political leaders.",
+       "zh": "独裁者锃亮的军装和帝王式的行头，和当代大多数其他政治领导人偏爱的朴素着装形成鲜明对比。",
+       "src": "张巍填空 · 选两个（unostentatious / modest）"
+      }
+     ]
+    },
+    {
+     "w": "production",
+     "pos": "n.",
+     "common": "生产，产量",
+     "zh": "（一部戏的）排演，演出制作",
+     "en": "a staging of a play, opera or musical",
+     "ex": [
+      {
+       "en": "One of the vocalists who auditioned for a leading part in the local [[production]] of Sweeney Todd seemed to prefer caterwauling to any attempt at producing a melody; a more unpleasant voice was hard to imagine.",
+       "zh": "本地排演的《理发师陶德》里，有个来试唱主角的歌手似乎宁愿怪叫也不愿唱出旋律；很难想象还有更难听的声音。",
+       "src": "张巍填空 · 选两个（shrieking / caterwauling）"
+      }
+     ]
+    },
+    {
+     "w": "stew",
+     "pos": "v.",
+     "common": "炖",
+     "zh": "焦急，煎熬",
+     "en": "to worry or be agitated",
+     "ex": [
+      {
+       "en": "Ferries are said to relieve our frayed nerves after we’ve [[stewed]] in bumper-to-bumper traffic.",
+       "zh": "据说在车挨车的大堵车里熬过之后，坐渡轮能缓解我们紧绷的神经。",
+       "src": "张巍填空 · 三空（reduce / misguided / captivated）"
+      }
+     ]
+    },
+    {
+     "w": "take … for",
+     "pos": "phr.",
+     "common": "（take）拿",
+     "zh": "把……误认为（take A for B）",
+     "en": "to mistakenly believe that A is B",
+     "ex": [
+      {
+       "en": "Those who [[took]] Clark’s old-mannered compliance [[for]] obsequiousness misconstrued him.",
+       "zh": "那些把 Clark 老派的顺从误当成谄媚的人，看错了他。",
+       "src": "张巍填空 · 三空（misconstrued / acquiescence）"
+      }
+     ]
+    },
+    {
+     "w": "apparent",
+     "pos": "adj.",
+     "common": "明显的",
+     "zh": "表面上的，看起来的（实际未必如此）",
+     "en": "seeming real but not necessarily so",
+     "ex": [
+      {
+       "en": "[[Apparent]] flaws in the sculptor’s work have not prevented its respectful reception by most modern critics.",
+       "zh": "这位雕塑家的作品有一些表面上的缺陷，但没有妨碍大多数现代评论家对它给予很高评价。",
+       "src": "张巍填空 · 选两个（prevented / precluded）"
+      }
+     ]
+    },
+    {
+     "w": "reception",
+     "pos": "n.",
+     "common": "接待；前台",
+     "zh": "（作品受到的）反响，评价",
+     "en": "the way something is received or reacted to",
+     "ex": [
+      {
+       "en": "Apparent flaws in the sculptor’s work have not prevented its respectful [[reception]] by most modern critics.",
+       "zh": "作品表面上的缺陷，没有妨碍大多数现代评论家对它的好评。",
+       "src": "张巍填空 · 选两个（prevented / precluded）"
+      }
+     ]
+    },
+    {
+     "w": "attend to",
+     "pos": "phr.",
+     "common": "（attend）出席，参加",
+     "zh": "处理，关注，照料",
+     "en": "to deal with or give attention to",
+     "ex": [
+      {
+       "en": "[[Attending]] with equal fervor to any question that presents itself, the sociologist’s work has strengths and weaknesses that flow from this energetically indiscriminate approach.",
+       "zh": "这位社会学家对出现的任何问题都同样热情地投入，她的研究的优缺点都源于这种精力充沛却不加选择的做法。",
+       "src": "张巍填空 · 两空（fervor / indiscriminate）"
+      }
+     ]
+    },
+    {
+     "w": "case",
+     "pos": "n.",
+     "common": "案例，箱子",
+     "zh": "论证，论据（make a case for 为……辩护）",
+     "en": "a set of arguments supporting a position",
+     "ex": [
+      {
+       "en": "Although in his new book he tends to repeat himself like a garrulous uncle, McHughen makes a persuasive [[case]] for the safety of tinkering with genes to create new foods.",
+       "zh": "虽然 McHughen 在新书里像个唠叨的叔叔一样爱重复，但他有力地论证了改造基因培育新食物是安全的。",
+       "src": "张巍填空 · 选两个（loquacious / garrulous）"
+      }
+     ]
+    },
+    {
+     "w": "signal",
+     "pos": "adj.",
+     "common": "（n.）信号",
+     "zh": "显著的，非凡的",
+     "en": "notable; outstanding",
+     "ex": [
+      {
+       "en": "Winning the prize as a first-time novelist was a [[signal]] achievement.",
+       "zh": "第一次写小说就获奖，是一项非凡的成就。",
+       "src": "自编例句（张巍填空选项里出现）"
+      }
+     ]
+    },
+    {
+     "w": "qualify",
+     "pos": "v.",
+     "common": "有资格，合格",
+     "zh": "限定，加上条件（使说法不那么绝对）；unqualified = 毫无保留的",
+     "en": "to limit or modify a statement",
+     "ex": [
+      {
+       "en": "The reviewer [[qualified]] her praise by noting that the final chapters drag.",
+       "zh": "评论者在夸奖的同时指出最后几章拖沓，让赞扬有所保留。",
+       "src": "自编例句（GRE 课上讲到）"
+      },
+      {
+       "en": "The launch was an [[unqualified|qualify]] success.",
+       "zh": "这次发布是彻底的成功。",
+       "src": "自编例句"
+      }
+     ]
+    },
+    {
+     "w": "obscurity",
+     "pos": "n.",
+     "common": "晦涩，难以理解",
+     "zh": "默默无闻，被人遗忘（die in obscurity 默默无闻地死去）",
+     "en": "the state of being unknown or forgotten",
+     "ex": [
+      {
+       "en": "The journey to [[obscurity]], when it starts from a vantage as eminent as Dunsany’s, is often as unfathomable as the path to glory. How did a writer of such talent and renown wind up nearly forgotten?",
+       "zh": "从邓萨尼那样显赫的地位走向默默无闻，这个过程往往和成名之路一样难以捉摸。如此有才华、有名望的作家，怎么会几乎被人遗忘？",
+       "src": "GRE 课上例题 · 三空（obscurity / eminent / unfathomable）"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "references": [],
+ "quiz": {
+  "questions": [
+   {
+    "q": "下面句子里 **original** 的意思最接近：\n\n> There is frequently a protracted time interval between the introduction of an innovative musical composition and its public acceptance; the concert-going public often spurns the **original** in favor of the familiar for a prolonged period.",
+    "options": [
+     "原创的，新颖的；原创之作",
+     "坚称，坚持认为（maintain that …）",
+     "最初的",
+     "焦急，煎熬"
+    ],
+    "answer": 0,
+    "explain": "original 在这里是「原创的，新颖的；原创之作」，不是常见意思「最初的」。"
+   },
+   {
+    "q": "下面句子里 **apparent** 的意思最接近：\n\n> **Apparent** flaws in the sculptor’s work have not prevented its respectful reception by most modern critics.",
+    "options": [
+     "预示；先于……出现",
+     "表面上的，看起来的（实际未必如此）",
+     "明显的",
+     "坚称，坚持认为（maintain that …）"
+    ],
+    "answer": 1,
+    "explain": "apparent 在这里是「表面上的，看起来的（实际未必如此）」，不是常见意思「明显的」。"
+   },
+   {
+    "q": "下面句子里 **obscurity** 的意思最接近：\n\n> The journey to **obscurity**, when it starts from a vantage as eminent as Dunsany’s, is often as unfathomable as the path to glory. How did a writer of such talent and renown wind up nearly forgotten?",
+    "options": [
+     "（作品受到的）反响，评价",
+     "晦涩，难以理解",
+     "默默无闻，被人遗忘（die in obscurity 默默无闻地死去）",
+     "除非，要不是"
+    ],
+    "answer": 2,
+    "explain": "obscurity 在这里是「默默无闻，被人遗忘（die in obscurity 默默无闻地死去）」，不是常见意思「晦涩，难以理解」。"
+   },
+   {
+    "q": "下面句子里 **import** 的意思最接近：\n\n> From sentence to story, she narrates with great skill and deliberation, so that the reader soon relaxes in the assurance that a hint or a brushstroke delivered in chapter 1 will be given **import** before the novel comes to an end.",
+    "options": [
+     "默默无闻，被人遗忘（die in obscurity 默默无闻地死去）",
+     "进口",
+     "（口语）东西，场所，玩意儿",
+     "重要性，意义"
+    ],
+    "answer": 3,
+    "explain": "import 在这里是「重要性，意义」，不是常见意思「进口」。"
+   },
+   {
+    "q": "下面句子里 **decline** 的意思最接近：\n\n> Some novelists immodestly idealized and exaggerated the significance of their work, but others, **declining** to exalt the role of the writer, question a transcendent view of the art.",
+    "options": [
+     "拒绝（decline to do）",
+     "关于，涉及，讨论",
+     "吸引，引来",
+     "下降，衰退"
+    ],
+    "answer": 0,
+    "explain": "decline 在这里是「拒绝（decline to do）」，不是常见意思「下降，衰退」。"
+   }
+  ]
+ }
+}

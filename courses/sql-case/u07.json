@@ -1,0 +1,238 @@
+{
+ "id": "u07",
+ "title": "Case 3 客户与配送（下）：自连接、再下单间隔、排名与补全月份",
+ "en": "Case 3 Customers & Delivery II: Self Join, Re-order Gaps, Ranking & Filling Months",
+ "minutes": 40,
+ "objectives": [
+  "用 **自连接 (self join)** 找同一客户在短时间内的两张订单",
+  "用 **LAG + PARTITION BY** 算相邻两条记录的间隔",
+  "分清 **ROW_NUMBER / RANK / DENSE_RANK** 在并列时的结果",
+  "用 **递归 CTE (recursive CTE)** 生成月份表，再 LEFT JOIN 补出 0 单的月份"
+ ],
+ "blocks": [
+  {
+   "type": "sql-lab",
+   "db": "db.sql",
+   "case": {
+    "title": "Case 3 · Customer behaviour & delivery",
+    "story": "The operations lead wants to monitor delivery performance by carrier, chase open orders, and understand how often customers re-order. Only shipped orders have a shipment record.\n\n运营负责人要监控各承运商的配送时效、追未发货订单，并了解客户多久再下一次单。只有已发货的订单才有发货记录。",
+    "tables": [
+     {
+      "name": "customers",
+      "desc": "One row per customer. 每个客户一行",
+      "cols": [
+       [
+        "customer_id",
+        "primary key"
+       ],
+       [
+        "customer_name",
+        "text"
+       ],
+       [
+        "country",
+        "text"
+       ],
+       [
+        "channel",
+        "text"
+       ]
+      ]
+     },
+     {
+      "name": "orders",
+      "desc": "Order header. 订单抬头，每张订单一行",
+      "cols": [
+       [
+        "order_id",
+        "primary key"
+       ],
+       [
+        "customer_id",
+        "→ customers.customer_id"
+       ],
+       [
+        "order_date",
+        "'YYYY-MM-DD'"
+       ],
+       [
+        "status",
+        "'Shipped', 'Pending' or 'Cancelled'"
+       ]
+      ]
+     },
+     {
+      "name": "shipments",
+      "desc": "One row per shipped order. 每张已发货订单一行",
+      "cols": [
+       [
+        "shipment_id",
+        "primary key"
+       ],
+       [
+        "order_id",
+        "→ orders.order_id"
+       ],
+       [
+        "carrier",
+        "'DHL', 'Ninja Van' or 'J&T'"
+       ],
+       [
+        "ship_date",
+        "'YYYY-MM-DD'"
+       ],
+       [
+        "delivered_date",
+        "'YYYY-MM-DD'"
+       ]
+      ]
+     },
+     {
+      "name": "order_lines",
+      "desc": "Used only for order value. 订单明细，每张订单里的每个产品一行",
+      "cols": [
+       [
+        "order_id",
+        "→ orders"
+       ],
+       [
+        "sku",
+        "product"
+       ],
+       [
+        "qty",
+        "units"
+       ],
+       [
+        "unit_price",
+        "price charged"
+       ]
+      ]
+     }
+    ]
+   },
+   "items": [
+    {
+     "id": "3.6",
+     "title": "Re-orders within 7 days",
+     "level": "Hard",
+     "concept": "Self join",
+     "q": "Find pairs of orders from the same customer placed within 7 days of each other (any status). Return `customer_id`, `first_order`, `second_order`, `days_apart`. List each pair once, with the earlier order first.",
+     "hint": "Join orders to itself: o1.customer_id = o2.customer_id AND o1.order_date < o2.order_date, then filter the date gap.",
+     "answer": "SELECT o1.customer_id,\n       o1.order_id AS first_order,\n       o2.order_id AS second_order,\n       julianday(o2.order_date) - julianday(o1.order_date) AS days_apart\nFROM orders o1\nJOIN orders o2\n  ON o2.customer_id = o1.customer_id\n AND o2.order_date  > o1.order_date\nWHERE julianday(o2.order_date) - julianday(o1.order_date) <= 7;",
+     "zh": "7 天内的再次下单",
+     "qzh": "找出同一客户 7 天内先后下的两张订单（不分状态），返回 `customer_id`、`first_order`、`second_order`、`days_apart`。每对只列一次，早的那张在前。"
+    },
+    {
+     "id": "3.7",
+     "title": "Average re-order gap",
+     "level": "Hard",
+     "concept": "Window: LAG within partition",
+     "q": "For each customer with 2 or more orders, calculate the average number of days between consecutive orders. Return `customer_id` and `avg_gap_days` (1 decimal).",
+     "hint": "Inner: gap = order_date − LAG(order_date) OVER (PARTITION BY customer_id ORDER BY order_date). Outer: AVG(gap), ignoring NULLs.",
+     "answer": "WITH gaps AS (\n  SELECT customer_id,\n         julianday(order_date)\n         - julianday(LAG(order_date) OVER (PARTITION BY customer_id ORDER BY order_date)) AS gap\n  FROM orders\n)\nSELECT customer_id, ROUND(AVG(gap), 1) AS avg_gap_days\nFROM gaps\nWHERE gap IS NOT NULL\nGROUP BY customer_id;",
+     "zh": "平均再下单间隔",
+     "qzh": "对下过 2 张及以上订单的客户，算相邻两张订单之间的平均间隔天数，返回 `customer_id`、`avg_gap_days`（1 位小数）。"
+    },
+    {
+     "id": "3.8",
+     "title": "Rank customers by orders",
+     "level": "Hard",
+     "concept": "ROW_NUMBER vs RANK vs DENSE_RANK",
+     "q": "Rank customers by number of orders, most first. Return `customer_id`, `order_count`, `rn` (ROW_NUMBER, ties broken by customer_id), `rnk` (RANK), `drnk` (DENSE_RANK). Notice how ties are handled.",
+     "hint": "Aggregate with GROUP BY, then three window functions over ORDER BY COUNT(*) DESC.",
+     "answer": "SELECT customer_id,\n       COUNT(*) AS order_count,\n       ROW_NUMBER() OVER (ORDER BY COUNT(*) DESC, customer_id) AS rn,\n       RANK()       OVER (ORDER BY COUNT(*) DESC) AS rnk,\n       DENSE_RANK() OVER (ORDER BY COUNT(*) DESC) AS drnk\nFROM orders\nGROUP BY customer_id;",
+     "zh": "客户下单数排名",
+     "qzh": "按订单数从多到少给客户排名，返回 `customer_id`、`order_count`、`rn`（ROW_NUMBER，并列时按 customer_id）、`rnk`（RANK）、`drnk`（DENSE_RANK），看并列时三者有什么不同。"
+    },
+    {
+     "id": "3.9",
+     "title": "Monthly orders incl. zero months",
+     "level": "Hard",
+     "concept": "Recursive CTE (fill missing months)",
+     "q": "For customer 'Watsons SG', show the number of orders in every month from 2026-01 to 2026-06, including months with 0 orders. Return `month` ('YYYY-MM') and `order_count`, oldest first.",
+     "hint": "WITH RECURSIVE builds a list of months; LEFT JOIN the customer's orders onto it and COUNT(o.order_id) so empty months give 0.",
+     "answer": "WITH RECURSIVE months(m) AS (\n  SELECT '2026-01-01'\n  UNION ALL\n  SELECT date(m, '+1 month') FROM months WHERE m < '2026-06-01'\n)\nSELECT strftime('%Y-%m', months.m) AS month,\n       COUNT(o.order_id) AS order_count\nFROM months\nLEFT JOIN customers c ON c.customer_name = 'Watsons SG'\nLEFT JOIN orders o\n  ON o.customer_id = c.customer_id\n AND strftime('%Y-%m', o.order_date) = strftime('%Y-%m', months.m)\nGROUP BY months.m\nORDER BY months.m;",
+     "zh": "按月订单数（含 0 单的月份）",
+     "qzh": "客户 'Watsons SG' 从 2026-01 到 2026-06 每个月的订单数，没有订单的月份显示 0，返回 `month`（'YYYY-MM'）和 `order_count`，从早到晚。",
+     "ordered": true,
+     "ss": "SQL Server writes WITH months AS (...) — no RECURSIVE keyword — and uses DATEADD(month, 1, m). Add OPTION (MAXRECURSION 0) if the list is longer than 100 rows."
+    }
+   ]
+  },
+  {
+   "type": "keywords",
+   "items": [
+    [
+     "自连接",
+     "self join",
+     "同一张表起两个别名连自己"
+    ],
+    [
+     "递归 CTE",
+     "recursive CTE",
+     "自己引用自己、一行行往下生成数据的 CTE"
+    ],
+    [
+     "补全日期",
+     "date spine / calendar table",
+     "先生成完整的日期或月份列表，再把数据连上去"
+    ],
+    [
+     "排名",
+     "ROW_NUMBER / RANK / DENSE_RANK",
+     "并列时：连续编号 / 跳号 / 不跳号"
+    ]
+   ]
+  }
+ ],
+ "references": [
+  {
+   "title": "SQLite 官方文档：SQL 语法",
+   "url": "https://www.sqlite.org/lang.html",
+   "note": "本课练习用的 SQLite 写法"
+  },
+  {
+   "title": "LeetCode：SQL 50 题学习计划",
+   "url": "https://leetcode.com/studyplan/top-sql-50/",
+   "note": "做完本课后接着刷；可以选 MS SQL Server 写法"
+  }
+ ],
+ "quiz": {
+  "questions": [
+   {
+    "q": "题 3.9 用递归 CTE 生成 6 个月，再 LEFT JOIN 订单。如果把 `COUNT(o.order_id)` 写成 `COUNT(*)`，没有订单的月份会显示：",
+    "options": [
+     "0",
+     "NULL",
+     "报错",
+     "1"
+    ],
+    "answer": 3,
+    "explain": "LEFT JOIN 后，没有订单的月份仍有一行（订单列都是 NULL）。COUNT(*) 数行数，得 1；COUNT(o.order_id) 跳过 NULL，才得 0。"
+   },
+   {
+    "q": "题 3.6 的自连接条件里，`o2.order_date > o1.order_date` 的作用是：",
+    "options": [
+     "让查询更快",
+     "只是排序用",
+     "避免一张订单和自己配对，也避免同一对订单出现两次（A-B 和 B-A）",
+     "筛掉 Cancelled 订单"
+    ],
+    "answer": 2,
+    "explain": "自连接时同一张订单会和自己配上，每一对也会正反各出现一次；要求第二张晚于第一张，两种情况都排除了。"
+   },
+   {
+    "q": "订单数依次是 10、9、6、4、4、3，从多到少排。`DENSE_RANK()` 给 3 的排名是：",
+    "options": [
+     "5",
+     "6",
+     "4",
+     "3"
+    ],
+    "answer": 0,
+    "explain": "DENSE_RANK：10→1、9→2、6→3、两个 4 都是 4、3→5，并列后不跳号。RANK 会给 6，ROW_NUMBER 也是 6。"
+   }
+  ]
+ }
+}

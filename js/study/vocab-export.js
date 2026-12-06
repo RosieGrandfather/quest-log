@@ -8,7 +8,7 @@ import { escapeHTML } from '../core/html.js';
 import { showToast } from '../ui/common.js';
 
 /* 哪些课程有「会 / 不会」词卡 */
-const VOCAB_COURSES = ['gre-v'];
+const VOCAB_COURSES = ['gre-v', 'gre-pw'];
 export const hasVocabExport = course => VOCAB_COURSES.includes(course.id);
 
 export const vocabExportHTML = () => `

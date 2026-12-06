@@ -1,0 +1,28 @@
+{
+ "id": "gre-pw",
+ "title": "GRE 常见词僻义：熟词的考试意思",
+ "order": 15,
+ "order_note": "选修，申请准备：常见词在 GRE 里考的不常见意思，第 1 组随做题持续追加",
+ "tier": "elective",
+ "tags": [
+  "GRE"
+ ],
+ "units": [
+  {
+   "id": "u01",
+   "title": "做题时遇到的（25 词）",
+   "en": "Familiar words, unfamiliar meanings · from practice questions",
+   "minutes": 30,
+   "file": "u01.json",
+   "direct": true
+  },
+  {
+   "id": "u02",
+   "title": "高频补充（19 词）",
+   "en": "Familiar words, unfamiliar meanings · high-frequency extras",
+   "minutes": 23,
+   "file": "u02.json",
+   "direct": true
+  }
+ ]
+}

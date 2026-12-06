@@ -1,5 +1,21 @@
 # 改动日志 (Changelog)
 
+## 2026-12-07 — 新增「SQL 面试冲刺：速查 + Case Study 练习」课（手机上能直接写 SQL、自动判对错）
+- 新增课程 `sql-case`（选修，面试标签，排在 `sql-0` 后面），7 节：u01–u02 SQL 速查（查询骨架、WHERE / IS NULL、排序、格式与注释、聚合与 GROUP BY；HAVING、JOIN、CASE WHEN、CTE / 临时表 / 哪些语句会改表、窗口函数与 LAG、日期写法对照），u03–u07 三个 case study（销售表现、库存与补货、客户与配送），共 26 道练习题（易 → 难）+ 16 个示例。讲解中文配英文术语，题目中英双语；参考答案是 SQLite 写法，和 SQL Server 不同的地方单独注明。每节 2–3 道小测验。
+- 新内容块 `sql-lab`：每道题显示考点、难度、预期结果（前 2 行）、编辑框和「▶ 运行 / 检查答案 / 提示 / 看答案」；case 开头列出每张表的列说明和前 3 行样例；示例进页面自动运行一次，可改、可「恢复示例」；本页底部可「重置数据库」。判题比较列数、行数和每行的值（数字保留 2 位小数），`ordered` 的题还比较顺序。
+- 引擎是 sql.js 1.10.3（WebAssembly 版 SQLite），第一次打开含 `sql-lab` 的小节时从 cdn.jsdelivr.net 下载（约 1 MB），之后浏览器缓存。练习数据是自编的医疗器械分销商数据（`courses/sql-case/db.sql`，6 张表）。
+- 草稿和「做对了」只存在本机浏览器（localStorage，键 `sqllab:sql-case:题号`），不写 Firestore，安全规则不用改；学完一节照常点「学完了」记积分。
+- 新增 `js/study/sqllab.js`、`courses/sql-case/`（course.json、u01–u07.json、db.sql）、`tools/course/sqlcase/`（build.py、cases.json、db.sql）；修改 `js/study/render-content.js`（`sql-lab` 渲染）、`js/study/views.js`（`wireSqlLab`）、`css/study.css`（`.sqllab` 样式）、`courses/index.json`、README。重新生成：`python3 tools/course/sqlcase/build.py`。
+- 验证：本地浏览器（电脑和手机宽度）逐节渲染了 `sql-lab` 块，26 道题的参考答案全部判对、16 个示例都有结果、页面无报错；没有登录实测整个学习区页面。未提交、推送或发布。
+
+## 2026-11-10 — 新增「GRE 常见词僻义」词表课
+- 新增课程 `gre-pw`「GRE 常见词僻义：熟词的考试意思」（选修，GRE 标签，排在 `gre-v` 后面）：收常见词在 GRE 里考的不常见意思。每张单词卡写「常见」意思和「GRE」意思、英文释义，下面放完整例句（英文原句，词高亮）+ 中文翻译 + 出处。
+- 第 1 组「做题时遇到的」24 词，例句是张巍填空错题里的原句，出处写明哪道题（题型 + 正确答案）；之后做题遇到新的就往这一组追加。第 2 组「高频补充」19 词（含 base 卑劣的），例句为自编。每组 5 道小测验，选项里故意放常见意思作干扰。
+- 沿用词汇课的「会 / 不会」标记，课程页也有「不会的词汇」汇总导出（`vocab-export.js` 的 `VOCAB_COURSES` 加了 `gre-pw`）。
+- 单词卡新增两个可选字段：`common`（常见意思）、`ex`（例句数组 `{en, zh, src}`，`en` 里用 `[[词]]` 标高亮）；没有这两个字段的旧词卡显示不变。改 `js/study/render-content.js`、`css/study.css`。
+- 数据在 `tools/course/grepw/words.py`，生成：`python3 tools/course/grepw/build.py`（写 `courses/gre-pw/`）；`courses/index.json` 加了一行。追加词时改 `FROM_QUESTIONS` 再重新生成。
+- 验证：126 项 Node 测试、`validate.py` 课程格式检查通过；本地浏览器看了课程页和单词卡显示。未提交、推送或发布。
+
 ## 2026-11-06 — 练习题每题可标记「复查」，和错题一起导出
 - 所有练习题（gre-qset：张巍填空 / 阅读 / 数学、真题回忆、官方 Quant；gre-set：官方 Verbal 12 套）每题右上角新增「☆ 复查」按钮，点一下变成「★ 已标记」，再点取消。做题中、交卷后、查看上次作答时都能点；重做本套不会清掉标记。
 - 课程页「错题本」导出时，标记过的题即使答对也一起导出；还没提交的小节里标记的题也会导出（你的答案显示「还没提交」）。每题标题后写状态：答错 / 没作答 / 标记复查 · 答对 / 标记复查 · 答错 / 标记复查 · 还没提交；开头一句汇总「错题 X 道，标记复查 Y 道（其中答对 Z 道）」。

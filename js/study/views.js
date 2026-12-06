@@ -11,6 +11,7 @@ import { hasMistakeExport, mistakeExportHTML, wireMistakeExport } from './mistak
 import { wirePractice } from './practice.js';
 import { wireQset } from './qset.js';
 import { wireEssay } from './essay.js';
+import { wireSqlLab } from './sqllab.js';
 import { startResume, stopResume, clearResume } from './resume.js';
 import { escapeHTML } from '../core/html.js';
 import { fmtDateLabel, localISO } from '../core/dates.js';
@@ -203,6 +204,7 @@ async function renderUnit(cid, uid){
   wirePractice(document.querySelector('.lesson'), course, unit, completePractice);
   wireQset(document.querySelector('.lesson'), course, unit, completePractice);
   wireEssay(document.querySelector('.lesson'), course, unit);
+  wireSqlLab(document.querySelector('.lesson'), course, unit);
   wireVocabMarks(document.querySelector('.lesson'), course, unit);
   resetPySession();               // 每进一节，变量清空，像新开一个 notebook
   enhanceCode(view());

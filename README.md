@@ -40,6 +40,7 @@
 | 9 | `dsa-0` 数据结构与算法（25 节） | 约 16 小时 | 研究本身不一定用，但申请 Master 常被当作先修 |
 | 10 | `opt-0` 优化与进阶数学（8 节，**占位**） | 约 7 小时 | 读论文遇到推导时回来补 |
 | 15 | `gre-v` GRE 核心词汇 S 级（30 节 × 40 词） | 约 25 小时 | 申请准备：「再要你命 3000」里同时在机经出现过的 1196 个词，乱序；中英释义、近/反义词、点音标发音、例句短文、每节 5 题；可与主线穿插学 |
+| 15 | `gre-pw` GRE 常见词僻义（2 节：做题时遇到的 + 高频补充） | 约 50 分钟 | 申请准备：常见词在 GRE 里考的不常见意思；单词卡写常见意思 vs GRE 意思、完整例句（错题原句）+ 中文 + 出处；第 1 组随做题追加；数据 `tools/course/grepw/words.py`，生成：`tools/course/grepw/build.py` |
 | 15 | `gre-vr` GRE Verbal 官方练习题（12 套 150 题） | 约 8 小时 | 申请准备：ETS 官方 Verbal 真题，阅读 / 文本补全 / 句子等价各低·中·高三套 + 混合 3 套；做完整套再「提交」才显示对错、官方解析和本套总结；生成：`tools/course/grvp/build.py` |
 | 16 | `gre-vx` GRE Verbal 2025 年真题回忆（25 套 · 50 节 · 674 题） | 约 15 小时 | 申请准备：2025 年 1–4 月考场回忆真题的 Verbal 部分，每个 section 一节（12 题 18 分钟 / 15 题 23 分钟）；题目文字由 OCR 抽出显示（674 题全部提供文字；同时保留考场截屏 `courses/gre-vx/img/`，原图都留在「看原图」里），题型有单选 / 多选 / 选两个 / 多空填空 / 选句子（直接点选文章句子，自评不计分），做完整节再「提交」；答案来自原整理者的答案表，没有官方解析，个别答案可能有误；生成：`tools/course/grvx/build.py` |
 | 17 | `gre-qx` GRE Quant 2025 年真题回忆（24 套 · 48 节 · 646 题） | 约 15 小时 | 申请准备：2025 年 1–4 月考场回忆真题的 Quant 部分，每个 section 一节（12 题 18 分钟 / 15 题 23 分钟）；题型有数量比较 / 单选 / 多选 / 数值填空（含分数），做完整节再「提交」；答案来自原整理者的答案表，没有官方解析；1 月 14 日那套的 Quant 答案表和题目对不上，未收；生成：`tools/course/grqx/build.py` |
@@ -62,7 +63,7 @@
 
 ## 下回怎么开始（接手的人先读这一节）
 
-当前状态（2026-10-09）：py-0、prob-0、arena-0.0、ml-0、dsa-0、wm-0 已有内容，`gre-v`（GRE 核心词汇，30 节，用 `tools/course/grev/build.py` 生成）、`gre-vr`（GRE Verbal 官方练习题，12 套，`practice: true`，用 `tools/course/grvp/build.py` 生成）、`gre-q`（GRE Quant 官方练习题，7 套，block 类型 `gre-qset`，用 `tools/course/grq/build.py` 生成）、`gre-vx`（GRE Verbal 2025 年真题回忆，50 节，同样用 `gre-qset`，用 `tools/course/grvx/build.py` 生成）、`gre-qx`（GRE Quant 2025 年真题回忆，48 节，用 `tools/course/grqx/build.py` 生成）、`gre-aw`（GRE 写作官方练习，3 节，block 类型 `gre-essay`，用 `tools/course/grw/build.py` 生成）、`pl300-0`（PL-300，13 节）和 `ba-0`（BA 入门，10 节）和 `sql-0`（SQL 实战，10 节）也已写好（均直接按 ≤50 分钟写），dl-0 的 u01「卷积神经网络」也已写好（直接按 50 分钟写，`direct: true`，用 `dump(..., n_questions=5)`），全部拆成 ≤50 分钟的小节；`proj-a`、`dl-0`（u02–u09）、`proj-b`、`proj-c`、`llm-0`、`safety-0`、`opt-0`、`rs-0` 是**占位课**（小节的 `file` 为空，用 `covers` 写这节要讲什么，页面显示「即将上线」）。
+当前状态（2026-10-09）：py-0、prob-0、arena-0.0、ml-0、dsa-0、wm-0 已有内容，`gre-v`（GRE 核心词汇，30 节，用 `tools/course/grev/build.py` 生成）、`gre-vr`（GRE Verbal 官方练习题，12 套，`practice: true`，用 `tools/course/grvp/build.py` 生成）、`gre-q`（GRE Quant 官方练习题，7 套，block 类型 `gre-qset`，用 `tools/course/grq/build.py` 生成）、`gre-vx`（GRE Verbal 2025 年真题回忆，50 节，同样用 `gre-qset`，用 `tools/course/grvx/build.py` 生成）、`gre-qx`（GRE Quant 2025 年真题回忆，48 节，用 `tools/course/grqx/build.py` 生成）、`gre-aw`（GRE 写作官方练习，3 节，block 类型 `gre-essay`，用 `tools/course/grw/build.py` 生成）、`pl300-0`（PL-300，13 节）和 `ba-0`（BA 入门，10 节）和 `sql-0`（SQL 实战，10 节）、`sql-case`（SQL 面试冲刺：速查 + Case Study 练习，7 节，block 类型 `sql-lab`，用 `tools/course/sqlcase/build.py` 生成）也已写好（均直接按 ≤50 分钟写），dl-0 的 u01「卷积神经网络」也已写好（直接按 50 分钟写，`direct: true`，用 `dump(..., n_questions=5)`），全部拆成 ≤50 分钟的小节；`proj-a`、`dl-0`（u02–u09）、`proj-b`、`proj-c`、`llm-0`、`safety-0`、`opt-0`、`rs-0` 是**占位课**（小节的 `file` 为空，用 `covers` 写这节要讲什么，页面显示「即将上线」）。
 
 建议顺序（先问 Yijia 想先出哪个）：
 
@@ -162,7 +163,7 @@
 - `courses/index.json`：课程列表 `{"courses":[{"id","path"}]}`
 - `courses/{path}/course.json`：`id`、`title`、`subtitle`、`source`（内容依据，链接）、`units`（`id`、`title`、`en`、`minutes`、`file`——还没写好的节 `file` 为 null）
 - `courses/{path}/{file}`：一节的内容：`objectives`（学完能做到什么）、`blocks`、`references`、`quiz.questions`（`q`、4 个 `options`、`answer` 为正确选项下标、`explain`）
-- block 类型：`text`（`md`）、`video`（`provider` 为 youtube / bilibili，`id`，可选 `start` / `end` 秒、`title`、`lang`、`minutes`）、`image`（`src`、`alt`、`caption`）、`think`（`q`、`a`）、`keywords`（`items`: [中文, English, 说明]）
+- block 类型：`text`（`md`）、`video`（`provider` 为 youtube / bilibili，`id`，可选 `start` / `end` 秒、`title`、`lang`、`minutes`）、`image`（`src`、`alt`、`caption`）、`think`（`q`、`a`）、`keywords`（`items`: [中文, English, 说明]）、`sql-lab`（浏览器里的 SQLite 练习：`db` 建表数据文件、可选 `case` 表说明、`items` 题目或示例，有 `answer` 的可「检查答案」自动判题；字段说明见 `js/study/sqllab.js` 开头，引擎是 sql.js，从 cdn.jsdelivr.net 加载）
 - 公式用 `$...$` / `$$...$$`；JSON 里反斜杠要写两个（`\\sigma`）
 - **ARENA 课程不放原文**（ARENA 仓库没有开源授权）：按他们的大纲和知识点、参考链接自编中文讲解，关键词标英文，每节附原文链接
 - 视频链接加进课程前要核实存在、可嵌入（YouTube 可用 `https://www.youtube.com/oembed?url=…` 查，返回 200 即可嵌入）；公司网络会拦 B站，B站 编号请在手机上确认

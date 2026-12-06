@@ -61,6 +61,10 @@
       "path": "gre-v"
     },
     {
+      "id": "gre-pw",
+      "path": "gre-pw"
+    },
+    {
       "id": "gre-vr",
       "path": "gre-vr"
     },
@@ -115,6 +119,10 @@
     {
       "id": "sql-0",
       "path": "sql-0"
+    },
+    {
+      "id": "sql-case",
+      "path": "sql-case"
     }
   ]
 }

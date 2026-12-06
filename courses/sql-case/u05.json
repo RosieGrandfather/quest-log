@@ -1,0 +1,272 @@
+{
+ "id": "u05",
+ "title": "Case 2 库存与补货：安全库存、字符串、查重复与覆盖月数",
+ "en": "Case 2 Inventory & Replenishment: Safety Stock, Strings, Duplicates & Months of Cover",
+ "minutes": 40,
+ "objectives": [
+  "用计算列和 WHERE 找出 **低于安全库存 (below safety stock)** 的 SKU-仓库",
+  "用 **字符串函数 (string functions)** 截取产品系列，并知道 SQL Server 的对应写法",
+  "用 `GROUP BY … HAVING COUNT(*) > 1` 做 **重复检查 (duplicate check)**",
+  "先分别汇总再连接，算出 **库存可覆盖月数 (months of cover)**，避免 **行数放大 (fan-out)**"
+ ],
+ "blocks": [
+  {
+   "type": "sql-lab",
+   "db": "db.sql",
+   "case": {
+    "title": "Case 2 · Inventory & replenishment",
+    "story": "The supply chain manager wants to know where stock is too low, how many months of demand current stock can cover, and whether the order data is clean. Stock is held in three warehouses; demand comes from order lines.\n\n供应链经理想知道哪里库存太低、现有库存够卖几个月，以及订单数据干不干净。库存分在三个仓库，需求来自订单明细。",
+    "tables": [
+     {
+      "name": "inventory",
+      "desc": "One row per SKU per warehouse (snapshot at 30 Jun 2026). 每个 SKU 在每个仓库一行（2026-06-30 的库存快照）",
+      "cols": [
+       [
+        "sku",
+        "→ products.sku"
+       ],
+       [
+        "warehouse",
+        "'SG-Tuas', 'MY-Shah Alam' or 'VN-HCM'"
+       ],
+       [
+        "on_hand",
+        "units in stock"
+       ],
+       [
+        "safety_stock",
+        "minimum units the warehouse should keep"
+       ]
+      ]
+     },
+     {
+      "name": "products",
+      "desc": "Product master. 产品主数据",
+      "cols": [
+       [
+        "sku",
+        "text, primary key, e.g. 'BP-100'"
+       ],
+       [
+        "product_name",
+        "text"
+       ],
+       [
+        "category",
+        "text"
+       ],
+       [
+        "unit_price",
+        "list price"
+       ]
+      ]
+     },
+     {
+      "name": "order_lines",
+      "desc": "One row per product on an order. 订单明细，每张订单里的每个产品一行",
+      "cols": [
+       [
+        "order_id",
+        "→ orders.order_id"
+       ],
+       [
+        "line_no",
+        "line number"
+       ],
+       [
+        "sku",
+        "→ products.sku"
+       ],
+       [
+        "qty",
+        "units ordered"
+       ],
+       [
+        "unit_price",
+        "price charged"
+       ]
+      ]
+     },
+     {
+      "name": "orders",
+      "desc": "Order header. 订单抬头，每张订单一行",
+      "cols": [
+       [
+        "order_id",
+        "primary key"
+       ],
+       [
+        "customer_id",
+        "→ customers"
+       ],
+       [
+        "order_date",
+        "'YYYY-MM-DD'"
+       ],
+       [
+        "status",
+        "'Shipped', 'Pending' or 'Cancelled'"
+       ]
+      ]
+     }
+    ]
+   },
+   "items": [
+    {
+     "id": "2.1",
+     "title": "Below safety stock",
+     "level": "Easy",
+     "concept": "Calculated column + WHERE",
+     "q": "From {{inventory}}, find every SKU-warehouse where `on_hand` is below `safety_stock`. Return `sku`, `warehouse`, `on_hand`, `safety_stock` and `shortfall` (= safety_stock − on_hand), largest shortfall first.",
+     "hint": "No GROUP BY needed.",
+     "answer": "SELECT sku, warehouse, on_hand, safety_stock,\n       safety_stock - on_hand AS shortfall\nFROM inventory\nWHERE on_hand < safety_stock\nORDER BY shortfall DESC;",
+     "zh": "低于安全库存",
+     "qzh": "从 {{inventory}} 找出 `on_hand` 低于 `safety_stock` 的 SKU-仓库组合，返回 `sku`、`warehouse`、`on_hand`、`safety_stock` 和 `shortfall`（= safety_stock − on_hand），缺口从大到小。",
+     "ordered": true
+    },
+    {
+     "id": "2.2",
+     "title": "Stock by product family",
+     "level": "Easy",
+     "concept": "String functions",
+     "q": "The letters before the hyphen in `sku` are the product family ('BP-100' → 'BP'). Return each `family` and its `total_on_hand` across all warehouses in {{inventory}}, largest first.",
+     "hint": "SQLite: SUBSTR(sku, 1, INSTR(sku, '-') - 1).",
+     "answer": "SELECT SUBSTR(sku, 1, INSTR(sku, '-') - 1) AS family,\n       SUM(on_hand) AS total_on_hand\nFROM inventory\nGROUP BY SUBSTR(sku, 1, INSTR(sku, '-') - 1)\nORDER BY total_on_hand DESC;",
+     "zh": "按产品系列汇总库存",
+     "qzh": "`sku` 里连字符前面的字母是产品系列（'BP-100' → 'BP'）。返回每个 `family` 在所有仓库的 `total_on_hand`，从大到小。",
+     "ordered": true,
+     "ss": "SQL Server: LEFT(sku, CHARINDEX('-', sku) - 1). MySQL: SUBSTRING_INDEX(sku, '-', 1)."
+    },
+    {
+     "id": "2.3",
+     "title": "Duplicate order lines",
+     "level": "Easy",
+     "concept": "GROUP BY + HAVING (duplicates)",
+     "q": "Data quality check: in {{order_lines}}, the same `sku` should appear only once per `order_id`. Find violations. Return `order_id`, `sku`, `line_count`.",
+     "hint": "GROUP BY the columns that should be unique together; HAVING COUNT(*) > 1.",
+     "answer": "SELECT order_id, sku, COUNT(*) AS line_count\nFROM order_lines\nGROUP BY order_id, sku\nHAVING COUNT(*) > 1;",
+     "zh": "重复的订单行",
+     "qzh": "数据质量检查：{{order_lines}} 里同一个 `order_id` 的同一个 `sku` 应该只出现一次。找出违反的，返回 `order_id`、`sku`、`line_count`。"
+    },
+    {
+     "id": "2.4",
+     "title": "Fast movers",
+     "level": "Medium",
+     "concept": "JOIN + WHERE vs HAVING",
+     "q": "Which SKUs sold more than 150 units in total on non-cancelled orders? Return `sku` and `total_qty`.",
+     "hint": "WHERE filters rows (status) before grouping; HAVING filters the totals after.",
+     "answer": "SELECT ol.sku, SUM(ol.qty) AS total_qty\nFROM order_lines ol\nJOIN orders o ON o.order_id = ol.order_id\nWHERE o.status <> 'Cancelled'\nGROUP BY ol.sku\nHAVING SUM(ol.qty) > 150;",
+     "zh": "畅销 SKU",
+     "qzh": "在非 Cancelled 订单里，总销量超过 150 件的 SKU，返回 `sku`、`total_qty`。"
+    },
+    {
+     "id": "2.5",
+     "title": "Main warehouse per SKU",
+     "level": "Hard",
+     "concept": "Window: rank + share within group",
+     "q": "For each `sku`, find the warehouse holding the most stock and what share of that SKU's total stock it holds. Return `sku`, `warehouse`, `on_hand`, `pct_of_sku` (1 decimal).",
+     "hint": "In one CTE: ROW_NUMBER() OVER (PARTITION BY sku ORDER BY on_hand DESC) and SUM(on_hand) OVER (PARTITION BY sku). Keep rn = 1.",
+     "answer": "WITH w AS (\n  SELECT sku, warehouse, on_hand,\n         ROW_NUMBER() OVER (PARTITION BY sku ORDER BY on_hand DESC) AS rn,\n         SUM(on_hand) OVER (PARTITION BY sku) AS sku_total\n  FROM inventory\n)\nSELECT sku, warehouse, on_hand,\n       ROUND(100.0 * on_hand / sku_total, 1) AS pct_of_sku\nFROM w\nWHERE rn = 1;",
+     "zh": "每个 SKU 的主仓",
+     "qzh": "每个 `sku` 找出库存最多的仓库，以及它占这个 SKU 总库存的百分比，返回 `sku`、`warehouse`、`on_hand`、`pct_of_sku`（1 位小数）。"
+    },
+    {
+     "id": "2.6",
+     "title": "Months of stock cover",
+     "level": "Hard",
+     "concept": "Two CTEs, aggregate before join",
+     "q": "Months of cover = total `on_hand` across warehouses ÷ average monthly units sold. Use non-cancelled orders over 6 months (Jan–Jun). Return `sku`, `total_on_hand`, `avg_monthly_qty` (1 dp), `months_cover` (1 dp), lowest cover first.",
+     "hint": "Aggregate inventory and sales in separate CTEs, then join on sku. Joining the raw tables first would multiply the numbers.",
+     "answer": "WITH stock AS (\n  SELECT sku, SUM(on_hand) AS total_on_hand\n  FROM inventory\n  GROUP BY sku\n), sales AS (\n  SELECT ol.sku, SUM(ol.qty) / 6.0 AS avg_monthly_qty\n  FROM order_lines ol\n  JOIN orders o ON o.order_id = ol.order_id\n  WHERE o.status <> 'Cancelled'\n  GROUP BY ol.sku\n)\nSELECT st.sku, st.total_on_hand,\n       ROUND(sa.avg_monthly_qty, 1) AS avg_monthly_qty,\n       ROUND(st.total_on_hand / sa.avg_monthly_qty, 1) AS months_cover\nFROM stock st\nJOIN sales sa ON sa.sku = st.sku\nORDER BY months_cover;",
+     "zh": "库存可覆盖月数",
+     "qzh": "可覆盖月数 = 所有仓库的 `on_hand` 合计 ÷ 平均每月销量（非 Cancelled 订单，1–6 月共 6 个月）。返回 `sku`、`total_on_hand`、`avg_monthly_qty`（1 位）、`months_cover`（1 位），覆盖月数从低到高。",
+     "ordered": true
+    }
+   ]
+  },
+  {
+   "type": "keywords",
+   "items": [
+    [
+     "安全库存",
+     "safety stock",
+     "仓库至少要保有的数量"
+    ],
+    [
+     "缺口",
+     "shortfall",
+     "safety_stock − on_hand"
+    ],
+    [
+     "截取字符串",
+     "SUBSTR / LEFT",
+     "SQLite：SUBSTR(s, 1, n)；SQL Server：LEFT(s, n)"
+    ],
+    [
+     "查找位置",
+     "INSTR / CHARINDEX",
+     "某个字符在字符串里的位置"
+    ],
+    [
+     "重复检查",
+     "duplicate check",
+     "GROUP BY 应唯一的列 HAVING COUNT(*) > 1"
+    ],
+    [
+     "可覆盖月数",
+     "months of cover",
+     "库存 ÷ 平均月销量"
+    ]
+   ]
+  }
+ ],
+ "references": [
+  {
+   "title": "SQLite 官方文档：SQL 语法",
+   "url": "https://www.sqlite.org/lang.html",
+   "note": "本课练习用的 SQLite 写法"
+  },
+  {
+   "title": "LeetCode：SQL 50 题学习计划",
+   "url": "https://leetcode.com/studyplan/top-sql-50/",
+   "note": "做完本课后接着刷；可以选 MS SQL Server 写法"
+  }
+ ],
+ "quiz": {
+  "questions": [
+   {
+    "q": "题 2.6 为什么要把库存和销量**各自先汇总**再连接，而不是直接把 inventory 和 order_lines 连起来求和？",
+    "options": [
+     "因为直接连接会报错",
+     "因为 inventory 每个 SKU 有 3 行（3 个仓库），直接连接后每行销量会被重复 3 次，库存也会按销售行数被重复",
+     "因为 SUM 不能跨表",
+     "因为 SQLite 不支持两张表的 JOIN"
+    ],
+    "answer": 1,
+    "explain": "两张都是「一个 SKU 多行」的表，直接连接是多对多，两边的数字都会被放大。各自先 GROUP BY sku 变成一 SKU 一行，再连接就安全了。"
+   },
+   {
+    "q": "SQLite 的 `SUBSTR(sku, 1, INSTR(sku, '-') - 1)` 在 SQL Server 里应该写成：",
+    "options": [
+     "SUBSTRING_INDEX(sku, '-', 1)",
+     "SPLIT(sku, '-')",
+     "LEFT(sku, CHARINDEX('-', sku) - 1)",
+     "TOP(sku, 2)"
+    ],
+    "answer": 2,
+    "explain": "SQL Server 用 CHARINDEX 找位置、LEFT 取左边几位；SUBSTRING_INDEX 是 MySQL 的写法。"
+   },
+   {
+    "q": "检查 order_lines 里「同一订单同一 SKU 出现多次」，正确的写法是：",
+    "options": [
+     "GROUP BY order_id, sku HAVING COUNT(*) > 1",
+     "SELECT DISTINCT order_id, sku",
+     "WHERE COUNT(*) > 1",
+     "ORDER BY order_id, sku"
+    ],
+    "answer": 0,
+    "explain": "按应该唯一的列组合分组，组里超过一行就是重复；COUNT 不能写在 WHERE 里；DISTINCT 只是去重显示，找不出哪些重复了。"
+   }
+  ]
+ }
+}

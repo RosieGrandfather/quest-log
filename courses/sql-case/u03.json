@@ -1,0 +1,271 @@
+{
+ "id": "u03",
+ "title": "Case 1 销售表现（上）：分组、连表、子查询与行转列",
+ "en": "Case 1 Sales Performance I: Grouping, Joins, Subqueries & Pivot",
+ "minutes": 40,
+ "objectives": [
+  "按「先看预期结果 → 定表 → JOIN → 筛选分组 → 选列」的顺序做题",
+  "用 **多表连接 (multi-table JOIN)** 算销售额，用 **LEFT JOIN + IS NULL** 找缺失记录",
+  "用 **CTE** 和标量子查询，把每行和「整体平均值」比较",
+  "用 **条件汇总 (conditional aggregation)** 把行转成列（pivot）"
+ ],
+ "blocks": [
+  {
+   "type": "text",
+   "md": "### 做题方法\n\n1. 先看**预期结果**：要几列、叫什么名字、大概几行，顺序要不要一致\n2. 找出要用哪几张表，先写 FROM 和 JOIN，跑一下看连起来对不对\n3. 再加 WHERE、GROUP BY，最后写 SELECT 的列和别名\n4. 题目里有「每个……的前几名」「上一个」「累计」，基本就是窗口函数；有「先算出……再……」就用 CTE 分步写\n5. 点「检查答案」：会告诉你是列数、行数、值还是顺序不对\n\n判题时只看列的个数和每行的值（数字保留 2 位小数比较），不看列名；但面试时列名要按题目写。参考答案是 SQLite 写法，和 SQL Server 不同的地方在「提示」和答案下方注明。"
+  },
+  {
+   "type": "sql-lab",
+   "db": "db.sql",
+   "case": {
+    "title": "Case 1 · Sales performance",
+    "story": "You are a data analyst at a medical-device distributor selling in Singapore, Malaysia and Vietnam. The sales director wants to understand revenue by customer, product and month for January–June 2026. Each order has one or more order lines; revenue for a line is `qty` × `unit_price`.\n\n你是一家医疗器械分销商的数据分析师，客户在新加坡、马来西亚和越南。销售总监想看 2026 年 1–6 月按客户、产品、月份的销售情况。每张订单有一行或多行明细，一行的销售额 = `qty` × `unit_price`。",
+    "tables": [
+     {
+      "name": "customers",
+      "desc": "One row per customer. 每个客户一行",
+      "cols": [
+       [
+        "customer_id",
+        "integer, primary key"
+       ],
+       [
+        "customer_name",
+        "text"
+       ],
+       [
+        "country",
+        "'Singapore', 'Malaysia' or 'Vietnam'"
+       ],
+       [
+        "channel",
+        "'Retail', 'Clinic', 'eCommerce' or 'Distributor'"
+       ]
+      ]
+     },
+     {
+      "name": "orders",
+      "desc": "One row per order (order header). 订单抬头，每张订单一行",
+      "cols": [
+       [
+        "order_id",
+        "integer, primary key"
+       ],
+       [
+        "customer_id",
+        "→ customers.customer_id"
+       ],
+       [
+        "order_date",
+        "date, 'YYYY-MM-DD'"
+       ],
+       [
+        "status",
+        "'Shipped', 'Pending' or 'Cancelled'"
+       ]
+      ]
+     },
+     {
+      "name": "order_lines",
+      "desc": "One row per product on an order. 订单明细，每张订单里的每个产品一行",
+      "cols": [
+       [
+        "order_id",
+        "→ orders.order_id"
+       ],
+       [
+        "line_no",
+        "line number within the order"
+       ],
+       [
+        "sku",
+        "→ products.sku"
+       ],
+       [
+        "qty",
+        "units ordered"
+       ],
+       [
+        "unit_price",
+        "price actually charged per unit"
+       ]
+      ]
+     },
+     {
+      "name": "products",
+      "desc": "Product master. 产品主数据",
+      "cols": [
+       [
+        "sku",
+        "text, primary key"
+       ],
+       [
+        "product_name",
+        "text"
+       ],
+       [
+        "category",
+        "'Blood Pressure', 'Respiratory' or 'Thermometer'"
+       ],
+       [
+        "unit_price",
+        "list price"
+       ]
+      ]
+     }
+    ]
+   },
+   "items": [
+    {
+     "id": "1.1",
+     "title": "Orders by status",
+     "level": "Easy",
+     "concept": "GROUP BY, COUNT",
+     "q": "Write a query that returns the number of orders in each `status` from {{orders}}. Return `status` and `order_count`.",
+     "hint": "GROUP BY status, COUNT(*).",
+     "answer": "SELECT status, COUNT(*) AS order_count\nFROM orders\nGROUP BY status;",
+     "zh": "按状态统计订单数",
+     "qzh": "统计 {{orders}} 表里每种 `status` 各有多少张订单，返回 `status` 和 `order_count`。"
+    },
+    {
+     "id": "1.2",
+     "title": "Premium blood pressure products",
+     "level": "Easy",
+     "concept": "WHERE, ORDER BY",
+     "q": "From {{products}}, list products whose `category` is 'Blood Pressure' and whose `unit_price` is above 50. Return `sku`, `product_name`, `unit_price`, highest price first.",
+     "hint": "Two conditions with AND; ORDER BY ... DESC.",
+     "answer": "SELECT sku, product_name, unit_price\nFROM products\nWHERE category = 'Blood Pressure'\n  AND unit_price > 50\nORDER BY unit_price DESC;",
+     "zh": "高价血压计",
+     "qzh": "从 {{products}} 找出 `category` 为 'Blood Pressure' 且 `unit_price` 大于 50 的产品，返回 `sku`、`product_name`、`unit_price`，价格从高到低。",
+     "ordered": true
+    },
+    {
+     "id": "1.3",
+     "title": "Customers with no orders",
+     "level": "Easy",
+     "concept": "LEFT JOIN + IS NULL",
+     "q": "Find customers in {{customers}} who have never placed an order in {{orders}}. Return `customer_id` and `customer_name`.",
+     "hint": "LEFT JOIN orders and keep rows where the orders side is NULL. NOT EXISTS works too.",
+     "answer": "SELECT c.customer_id, c.customer_name\nFROM customers c\nLEFT JOIN orders o ON o.customer_id = c.customer_id\nWHERE o.order_id IS NULL;",
+     "zh": "从没下过单的客户",
+     "qzh": "找出 {{customers}} 里在 {{orders}} 中一张订单都没有的客户，返回 `customer_id`、`customer_name`。"
+    },
+    {
+     "id": "1.4",
+     "title": "Revenue by customer",
+     "level": "Medium",
+     "concept": "Multi-table JOIN + SUM",
+     "q": "Calculate revenue per customer for orders with `status` = 'Shipped'. Revenue = SUM(`qty` × `unit_price`) from {{order_lines}}. Return `customer_name` and `revenue`, highest first.",
+     "hint": "customers → orders → order_lines. Filter status in WHERE before grouping.",
+     "answer": "SELECT c.customer_name,\n       SUM(ol.qty * ol.unit_price) AS revenue\nFROM customers c\nJOIN orders o       ON o.customer_id = c.customer_id\nJOIN order_lines ol ON ol.order_id  = o.order_id\nWHERE o.status = 'Shipped'\nGROUP BY c.customer_name\nORDER BY revenue DESC;",
+     "zh": "各客户销售额",
+     "qzh": "只算 `status` = 'Shipped' 的订单，按客户汇总销售额（{{order_lines}} 的 `qty` × `unit_price` 求和），返回 `customer_name` 和 `revenue`，从高到低。",
+     "ordered": true
+    },
+    {
+     "id": "1.5",
+     "title": "Orders above average value",
+     "level": "Medium",
+     "concept": "CTE + subquery vs average",
+     "q": "An order's value is the sum of its lines in {{order_lines}}. Find orders whose value is above the average order value (all statuses). Return `order_id` and `order_value`.",
+     "hint": "CTE that totals each order, then WHERE order_value > (SELECT AVG(order_value) FROM that CTE).",
+     "answer": "WITH order_totals AS (\n  SELECT order_id, SUM(qty * unit_price) AS order_value\n  FROM order_lines\n  GROUP BY order_id\n)\nSELECT order_id, order_value\nFROM order_totals\nWHERE order_value > (SELECT AVG(order_value) FROM order_totals);",
+     "zh": "高于平均值的订单",
+     "qzh": "订单金额 = 这张订单所有明细行的金额之和。找出金额高于所有订单平均金额的订单（不分状态），返回 `order_id`、`order_value`。"
+    },
+    {
+     "id": "1.6",
+     "title": "Monthly revenue by country (pivot)",
+     "level": "Medium",
+     "concept": "Pivot with CASE WHEN",
+     "q": "Build a report of Shipped revenue with one row per month and one column per country. Return `month` ('YYYY-MM'), `singapore`, `malaysia`, `vietnam`, oldest month first. Months with no sales for a country show 0.",
+     "hint": "Conditional aggregation: SUM(CASE WHEN c.country = 'Singapore' THEN ol.qty * ol.unit_price ELSE 0 END). SQLite month: strftime('%Y-%m', order_date).",
+     "answer": "SELECT strftime('%Y-%m', o.order_date) AS month,\n       SUM(CASE WHEN c.country = 'Singapore' THEN ol.qty * ol.unit_price ELSE 0 END) AS singapore,\n       SUM(CASE WHEN c.country = 'Malaysia'  THEN ol.qty * ol.unit_price ELSE 0 END) AS malaysia,\n       SUM(CASE WHEN c.country = 'Vietnam'   THEN ol.qty * ol.unit_price ELSE 0 END) AS vietnam\nFROM orders o\nJOIN customers c    ON c.customer_id = o.customer_id\nJOIN order_lines ol ON ol.order_id  = o.order_id\nWHERE o.status = 'Shipped'\nGROUP BY strftime('%Y-%m', o.order_date)\nORDER BY month;",
+     "zh": "按月、按国家的销售额（行转列）",
+     "qzh": "只算 Shipped 订单，每个月一行、每个国家一列：返回 `month`（'YYYY-MM'）、`singapore`、`malaysia`、`vietnam`，按月份从早到晚；某国某月没有销售时显示 0。",
+     "ordered": true,
+     "ss": "Month label in SQL Server: FORMAT(o.order_date, 'yyyy-MM'). SQL Server also has a PIVOT operator, but CASE WHEN works everywhere and is what most interviewers expect."
+    }
+   ]
+  },
+  {
+   "type": "keywords",
+   "items": [
+    [
+     "销售额",
+     "revenue",
+     "qty × unit_price 求和"
+    ],
+    [
+     "订单抬头 / 明细",
+     "header / lines",
+     "orders 一单一行，order_lines 一个产品一行"
+    ],
+    [
+     "标量子查询",
+     "scalar subquery",
+     "只返回一个值的子查询，可以直接拿来比较"
+    ],
+    [
+     "行转列",
+     "pivot",
+     "用 SUM(CASE WHEN …) 把类别变成列"
+    ],
+    [
+     "多表连接",
+     "multi-table JOIN",
+     "customers → orders → order_lines 一路连下去"
+    ]
+   ]
+  }
+ ],
+ "references": [
+  {
+   "title": "SQLite 官方文档：SQL 语法",
+   "url": "https://www.sqlite.org/lang.html",
+   "note": "本课练习用的 SQLite 写法"
+  },
+  {
+   "title": "LeetCode：SQL 50 题学习计划",
+   "url": "https://leetcode.com/studyplan/top-sql-50/",
+   "note": "做完本课后接着刷；可以选 MS SQL Server 写法"
+  }
+ ],
+ "quiz": {
+  "questions": [
+   {
+    "q": "题 1.4 只算 Shipped 订单。`o.status = 'Shipped'` 这个条件应该写在哪里？",
+    "options": [
+     "HAVING，因为它和销售额有关",
+     "ORDER BY 前面",
+     "WHERE，因为它筛的是单行订单，在分组之前就该去掉",
+     "SELECT 里，用 CASE 标出来"
+    ],
+    "answer": 2,
+    "explain": "status 是每一行的属性，不是汇总值，应在分组前用 WHERE 去掉；HAVING 用来筛 SUM、COUNT 这类汇总结果。"
+   },
+   {
+    "q": "想把「每月、每个国家」的销售额做成「每月一行、每国一列」，最通用的写法是：",
+    "options": [
+     "SUM(CASE WHEN c.country = 'Singapore' THEN ol.qty * ol.unit_price ELSE 0 END) AS singapore",
+     "GROUP BY month, country 就会自动变成列",
+     "ORDER BY country",
+     "SELECT DISTINCT country"
+    ],
+    "answer": 0,
+    "explain": "条件汇总在各家数据库都能用；GROUP BY month, country 得到的是「每月每国一行」的长表，不是列。SQL Server 还有 PIVOT 运算符，但 CASE WHEN 更通用。"
+   },
+   {
+    "q": "找「从没下过单的客户」时，如果把 LEFT JOIN 换成 INNER JOIN，结果会是：",
+    "options": [
+     "和原来一样",
+     "返回所有客户",
+     "报错",
+     "一行都没有"
+    ],
+    "answer": 3,
+    "explain": "INNER JOIN 只保留配得上的行，没下过单的客户根本不会出现，再筛 order_id IS NULL 就一行都不剩。"
+   }
+  ]
+ }
+}

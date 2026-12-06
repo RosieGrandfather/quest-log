@@ -1,0 +1,255 @@
+{
+ "id": "u06",
+ "title": "Case 3 客户与配送（上）：时效、准时率、最新记录与异常清单",
+ "en": "Case 3 Customers & Delivery I: Lead Time, On-time Rate, Latest Rows & Exception Lists",
+ "minutes": 35,
+ "objectives": [
+  "用日期差算 **配送时效 (lead time)**，并知道 SQL Server 的 DATEDIFF 返回整数",
+  "用 `AVG(CASE WHEN … THEN 1 ELSE 0 END)` 算 **比例 (rate)**",
+  "用 ROW_NUMBER 取 **每组最新一条 (latest row per group)**",
+  "用 **UNION ALL** 把两类检查结果合成一张 **异常清单 (exception list)**"
+ ],
+ "blocks": [
+  {
+   "type": "sql-lab",
+   "db": "db.sql",
+   "case": {
+    "title": "Case 3 · Customer behaviour & delivery",
+    "story": "The operations lead wants to monitor delivery performance by carrier, chase open orders, and understand how often customers re-order. Only shipped orders have a shipment record.\n\n运营负责人要监控各承运商的配送时效、追未发货订单，并了解客户多久再下一次单。只有已发货的订单才有发货记录。",
+    "tables": [
+     {
+      "name": "customers",
+      "desc": "One row per customer. 每个客户一行",
+      "cols": [
+       [
+        "customer_id",
+        "primary key"
+       ],
+       [
+        "customer_name",
+        "text"
+       ],
+       [
+        "country",
+        "text"
+       ],
+       [
+        "channel",
+        "text"
+       ]
+      ]
+     },
+     {
+      "name": "orders",
+      "desc": "Order header. 订单抬头，每张订单一行",
+      "cols": [
+       [
+        "order_id",
+        "primary key"
+       ],
+       [
+        "customer_id",
+        "→ customers.customer_id"
+       ],
+       [
+        "order_date",
+        "'YYYY-MM-DD'"
+       ],
+       [
+        "status",
+        "'Shipped', 'Pending' or 'Cancelled'"
+       ]
+      ]
+     },
+     {
+      "name": "shipments",
+      "desc": "One row per shipped order. 每张已发货订单一行",
+      "cols": [
+       [
+        "shipment_id",
+        "primary key"
+       ],
+       [
+        "order_id",
+        "→ orders.order_id"
+       ],
+       [
+        "carrier",
+        "'DHL', 'Ninja Van' or 'J&T'"
+       ],
+       [
+        "ship_date",
+        "'YYYY-MM-DD'"
+       ],
+       [
+        "delivered_date",
+        "'YYYY-MM-DD'"
+       ]
+      ]
+     },
+     {
+      "name": "order_lines",
+      "desc": "Used only for order value. 订单明细，每张订单里的每个产品一行",
+      "cols": [
+       [
+        "order_id",
+        "→ orders"
+       ],
+       [
+        "sku",
+        "product"
+       ],
+       [
+        "qty",
+        "units"
+       ],
+       [
+        "unit_price",
+        "price charged"
+       ]
+      ]
+     }
+    ]
+   },
+   "items": [
+    {
+     "id": "3.1",
+     "title": "Carrier lead time",
+     "level": "Easy",
+     "concept": "Date difference + AVG",
+     "q": "From {{shipments}}, return each `carrier`, its number of `shipments`, and `avg_lead_days` = average of (`delivered_date` − `ship_date`) in days, 1 decimal.",
+     "hint": "SQLite: julianday(delivered_date) - julianday(ship_date).",
+     "answer": "SELECT carrier,\n       COUNT(*) AS shipments,\n       ROUND(AVG(julianday(delivered_date) - julianday(ship_date)), 1) AS avg_lead_days\nFROM shipments\nGROUP BY carrier;",
+     "zh": "承运商时效",
+     "qzh": "从 {{shipments}} 返回每个 `carrier`、发货票数 `shipments`，以及平均时效 `avg_lead_days`（`delivered_date` − `ship_date` 的天数平均值，1 位小数）。",
+     "ss": "SQL Server: DATEDIFF(day, ship_date, delivered_date). Note DATEDIFF returns an integer, so AVG of it is integer too — use AVG(1.0 * DATEDIFF(...))."
+    },
+    {
+     "id": "3.2",
+     "title": "On-time rate",
+     "level": "Medium",
+     "concept": "Conditional aggregation",
+     "q": "For each `carrier`, what percentage of shipments were delivered within 3 days of `ship_date`? Return `carrier` and `pct_within_3d` (1 decimal).",
+     "hint": "AVG(CASE WHEN lead <= 3 THEN 1 ELSE 0 END) × 100.",
+     "answer": "SELECT carrier,\n       ROUND(100.0 * AVG(CASE WHEN julianday(delivered_date) - julianday(ship_date) <= 3\n                              THEN 1 ELSE 0 END), 1) AS pct_within_3d\nFROM shipments\nGROUP BY carrier;",
+     "zh": "3 天内送达率",
+     "qzh": "每个 `carrier` 发货后 3 天内送达的比例是多少？返回 `carrier` 和 `pct_within_3d`（1 位小数）。"
+    },
+    {
+     "id": "3.3",
+     "title": "Each customer's latest order",
+     "level": "Medium",
+     "concept": "Window: ROW_NUMBER, latest per group",
+     "q": "From {{orders}}, return each customer's most recent order: `customer_id`, `order_id`, `order_date`, `status`.",
+     "hint": "ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY order_date DESC), keep rn = 1.",
+     "answer": "WITH ranked AS (\n  SELECT customer_id, order_id, order_date, status,\n         ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY order_date DESC) AS rn\n  FROM orders\n)\nSELECT customer_id, order_id, order_date, status\nFROM ranked\nWHERE rn = 1;",
+     "zh": "每个客户的最新订单",
+     "qzh": "从 {{orders}} 返回每个客户最近的一张订单：`customer_id`、`order_id`、`order_date`、`status`。"
+    },
+    {
+     "id": "3.4",
+     "title": "Open order ageing",
+     "level": "Medium",
+     "concept": "JOIN + GROUP BY + date arithmetic",
+     "q": "As of '2026-06-30', list Pending orders with their age in days and value. Return `order_id`, `customer_name`, `order_date`, `age_days`, `order_value`, oldest first.",
+     "hint": "Join orders, customers, order_lines; group by the order. Age = julianday('2026-06-30') - julianday(order_date).",
+     "answer": "SELECT o.order_id, c.customer_name, o.order_date,\n       julianday('2026-06-30') - julianday(o.order_date) AS age_days,\n       SUM(ol.qty * ol.unit_price) AS order_value\nFROM orders o\nJOIN customers c    ON c.customer_id = o.customer_id\nJOIN order_lines ol ON ol.order_id  = o.order_id\nWHERE o.status = 'Pending'\nGROUP BY o.order_id, c.customer_name, o.order_date\nORDER BY o.order_date;",
+     "zh": "未发货订单账龄",
+     "qzh": "以 '2026-06-30' 为基准，列出 Pending 订单的账龄天数和订单金额，返回 `order_id`、`customer_name`、`order_date`、`age_days`、`order_value`，最旧的在前。",
+     "ordered": true,
+     "ss": "SQL Server: DATEDIFF(day, o.order_date, '2026-06-30')."
+    },
+    {
+     "id": "3.5",
+     "title": "One exception list",
+     "level": "Medium",
+     "concept": "UNION ALL",
+     "q": "Build a single exception list combining two checks: (a) Pending orders older than 60 days as of '2026-06-30', labelled 'Aged pending'; (b) shipments that took more than 5 days from `ship_date` to `delivered_date`, labelled 'Late delivery'. Return `exception_type` and `order_id`.",
+     "hint": "Two SELECTs with the same columns, joined by UNION ALL. UNION (without ALL) also removes duplicates.",
+     "answer": "SELECT 'Aged pending' AS exception_type, order_id\nFROM orders\nWHERE status = 'Pending'\n  AND julianday('2026-06-30') - julianday(order_date) > 60\nUNION ALL\nSELECT 'Late delivery', order_id\nFROM shipments\nWHERE julianday(delivered_date) - julianday(ship_date) > 5;",
+     "zh": "合并成一张异常清单",
+     "qzh": "把两类异常合成一张表：(a) 以 '2026-06-30' 为基准超过 60 天的 Pending 订单，标为 'Aged pending'；(b) 从 `ship_date` 到 `delivered_date` 超过 5 天的发货，标为 'Late delivery'。返回 `exception_type`、`order_id`。"
+    }
+   ]
+  },
+  {
+   "type": "keywords",
+   "items": [
+    [
+     "配送时效",
+     "lead time",
+     "送达日期 − 发货日期"
+    ],
+    [
+     "准时率",
+     "on-time rate",
+     "按时送达的比例"
+    ],
+    [
+     "账龄",
+     "ageing",
+     "基准日 − 下单日期"
+    ],
+    [
+     "合并结果",
+     "UNION ALL",
+     "把列数相同的两段结果上下拼起来，保留重复行"
+    ],
+    [
+     "合并并去重",
+     "UNION",
+     "同 UNION ALL，但会去掉重复行，慢一些"
+    ]
+   ]
+  }
+ ],
+ "references": [
+  {
+   "title": "SQLite 官方文档：SQL 语法",
+   "url": "https://www.sqlite.org/lang.html",
+   "note": "本课练习用的 SQLite 写法"
+  },
+  {
+   "title": "LeetCode：SQL 50 题学习计划",
+   "url": "https://leetcode.com/studyplan/top-sql-50/",
+   "note": "做完本课后接着刷；可以选 MS SQL Server 写法"
+  }
+ ],
+ "quiz": {
+  "questions": [
+   {
+    "q": "`UNION` 和 `UNION ALL` 的区别是：",
+    "options": [
+     "UNION 会去掉重复行，UNION ALL 全部保留",
+     "UNION ALL 会去掉重复行",
+     "UNION 只能合并两张表，UNION ALL 可以合并多张",
+     "两者完全一样"
+    ],
+    "answer": 0,
+    "explain": "UNION 多做一步去重，所以更慢；确定不会有重复或者需要保留重复时用 UNION ALL。两者都要求两段查询的列数相同、类型兼容。"
+   },
+   {
+    "q": "在 SQL Server 里写 `AVG(DATEDIFF(day, ship_date, delivered_date))`，结果是 2，但实际平均值是 2.6。原因和改法是：",
+    "options": [
+     "DATEDIFF 少算了一天，改成 +1",
+     "DATEDIFF 返回整数，AVG 也按整数算；改成 AVG(1.0 * DATEDIFF(…))",
+     "AVG 会自动四舍五入，改用 SUM",
+     "日期格式不对，先用 FORMAT 转换"
+    ],
+    "answer": 1,
+    "explain": "整数的平均值在 SQL Server 里还是整数（直接截掉小数）。乘以 1.0 变成小数再求平均。"
+   },
+   {
+    "q": "`AVG(CASE WHEN lead_days <= 3 THEN 1 ELSE 0 END)` 算出来的是：",
+    "options": [
+     "3 天内送达的票数",
+     "平均时效天数",
+     "3 天内送达的比例（0 到 1 之间）",
+     "最快的一票用了几天"
+    ],
+    "answer": 2,
+    "explain": "每票按时记 1、不按时记 0，求平均就是按时的比例；乘以 100 就是百分比。"
+   }
+  ]
+ }
+}

@@ -1,0 +1,296 @@
+{
+ "id": "u02",
+ "title": "SQL 速查（下）：HAVING、JOIN、CASE、CTE、窗口函数与日期",
+ "en": "SQL Refresher II: HAVING, JOIN, CASE, CTEs, Window Functions & Dates",
+ "minutes": 45,
+ "objectives": [
+  "分清 **WHERE 和 HAVING (row filter vs group filter)**，会用 **INNER JOIN / LEFT JOIN** 连表，并解释连表后行数为什么会变多",
+  "用 **CASE WHEN** 做标签列和条件汇总",
+  "知道 SELECT 的结果不会被保存，会用 **CTE (WITH)**、子查询或**临时表 (temp table)** 复用中间结果；分清只读的 SELECT 和会改表的语句",
+  "读懂 **窗口函数 (window function)** 的 `OVER (PARTITION BY … ORDER BY …)`，会用 ROW_NUMBER 编号、用 LAG 取上一行",
+  "把 SQLite 的日期写法（julianday、strftime）换成 SQL Server 的 DATEDIFF、FORMAT"
+ ],
+ "blocks": [
+  {
+   "type": "text",
+   "md": "### HAVING 和 WHERE\n\n两个都是筛选，时间点不同：\n\n- **WHERE** 在分组**之前**筛**行**，不能用 SUM、COUNT\n- **HAVING** 在分组**之后**筛**组**，SUM、COUNT 的条件写在这里\n\n下面的例子：先用 WHERE 只留 Shipped 的订单，分组后再用 HAVING 只留下发货订单数 ≥ 5 的客户。"
+  },
+  {
+   "type": "sql-lab",
+   "db": "db.sql",
+   "items": [
+    {
+     "id": "r9",
+     "title": "WHERE then HAVING",
+     "zh": "先 WHERE 再 HAVING",
+     "example": "SELECT customer_id, COUNT(*) AS shipped_orders\nFROM orders\nWHERE status = 'Shipped'\nGROUP BY customer_id\nHAVING COUNT(*) >= 5;"
+    }
+   ]
+  },
+  {
+   "type": "text",
+   "md": "### JOIN：把表连起来\n\n> **标准定义 · 连接 (JOIN)**\n>\n> 按两张表里对应的键（如 `orders.customer_id = customers.customer_id`）把行配对。**INNER JOIN**（也可以只写 JOIN）只保留两边都配得上的行；**LEFT JOIN** 保留左表所有行，右表配不上时右边的列是 NULL。\n>\n> *English: INNER JOIN keeps matching rows only; LEFT JOIN keeps every left-table row and fills unmatched right-side columns with NULL.*\n\n**白话版：「Excel 的 VLOOKUP：INNER 是查不到就删掉这行，LEFT 是查不到就留着、显示 #N/A。」**\n\n- 给表起短别名（`orders o`、`customers c`），列名前加上别名，避免两张表有同名列时分不清\n- **找「没有的东西」用 LEFT JOIN + IS NULL**：比如没下过单的客户\n- **行数会变多**：订单抬头连订单明细，一张订单有 3 行明细就会变成 3 行，抬头信息重复 3 次。这是正常的；但如果把两张明细表（比如库存和销售）直接连起来再求和，数字会被放大。正确做法是各自先汇总，再连接"
+  },
+  {
+   "type": "sql-lab",
+   "db": "db.sql",
+   "items": [
+    {
+     "id": "r10",
+     "title": "INNER JOIN",
+     "zh": "内连接",
+     "example": "SELECT o.order_id, c.customer_name, c.country, o.status\nFROM orders o\nJOIN customers c ON c.customer_id = o.customer_id\nLIMIT 8;"
+    }
+   ]
+  },
+  {
+   "type": "sql-lab",
+   "db": "db.sql",
+   "items": [
+    {
+     "id": "r11",
+     "title": "LEFT JOIN to find missing rows",
+     "zh": "用 LEFT JOIN 找没下过单的客户",
+     "example": "SELECT c.customer_id, c.customer_name, o.order_id\nFROM customers c\nLEFT JOIN orders o ON o.customer_id = c.customer_id\nWHERE o.order_id IS NULL;"
+    }
+   ]
+  },
+  {
+   "type": "text",
+   "md": "### CASE WHEN：SQL 里的 if / else\n\n```text\nCASE WHEN 条件1 THEN 值1\n     WHEN 条件2 THEN 值2\n     ELSE 其他值\nEND\n```\n\n从上往下判断，碰到第一个成立的就返回，后面的不再看。两种常见用法：\n\n- 做标签列（下面的例子）\n- **条件汇总**：`SUM(CASE WHEN status = 'Shipped' THEN 1 ELSE 0 END)` 数出 Shipped 的个数；把行转成列（Case 1.6）也是这个写法"
+  },
+  {
+   "type": "sql-lab",
+   "db": "db.sql",
+   "items": [
+    {
+     "id": "r12",
+     "title": "Stock flag with CASE",
+     "zh": "库存标签",
+     "example": "SELECT sku, warehouse, on_hand, safety_stock,\n       CASE WHEN on_hand = 0            THEN 'Out of stock'\n            WHEN on_hand < safety_stock THEN 'Below safety'\n            ELSE 'OK' END AS stock_flag\nFROM inventory;"
+    }
+   ]
+  },
+  {
+   "type": "text",
+   "md": "### 查询结果不会被保存：CTE、子查询、临时表\n\n`SELECT … ;` 跑完只是把结果**显示**出来，并没有存进任何地方。下一条查询里写 `FROM order_totals`，数据库会报「找不到这张表」。（在这个页面里一次跑多条语句时，只显示最后一条的结果；在 SSMS 里会出现多个结果表格，但不管哪种工具，前面的结果都没被保存。）\n\n想复用中间结果，有三种办法：\n\n| 方法 | 能用多久 | 写法 |\n|---|---|---|\n| **CTE（WITH）** | 只在**这一条**语句里 | `WITH t AS (SELECT …) SELECT … FROM t;` |\n| **子查询 (subquery)** | 同上，写成嵌套 | `SELECT … FROM (SELECT …) t;` |\n| **临时表 (temp table)** | 同一个连接里一直能用 | SQLite：`CREATE TEMP TABLE t AS SELECT …;` SQL Server：`SELECT … INTO #t FROM …;` |\n\n笔试一般要求交一条查询，默认用 CTE。CTE 从上往下读，写的时候可以先单独跑里面那段 SELECT，确认对了再包进 `WITH … AS ( )`，接着写外层。"
+  },
+  {
+   "type": "sql-lab",
+   "db": "db.sql",
+   "items": [
+    {
+     "id": "r13",
+     "title": "CTE",
+     "zh": "用 CTE 复用中间结果",
+     "example": "WITH order_totals AS (\n  SELECT order_id, SUM(qty * unit_price) AS order_value\n  FROM order_lines\n  GROUP BY order_id\n)\nSELECT *\nFROM order_totals\nWHERE order_value > 5000\nORDER BY order_value DESC;"
+    }
+   ]
+  },
+  {
+   "type": "sql-lab",
+   "db": "db.sql",
+   "items": [
+    {
+     "id": "r14",
+     "title": "Temp table (two statements, run together)",
+     "zh": "临时表：存下来再查",
+     "example": "CREATE TEMP TABLE big_orders AS\nSELECT order_id, SUM(qty * unit_price) AS order_value\nFROM order_lines\nGROUP BY order_id\nHAVING SUM(qty * unit_price) > 5000;\n\nSELECT COUNT(*) AS n_big_orders FROM big_orders;"
+    }
+   ]
+  },
+  {
+   "type": "text",
+   "md": "临时表会真的建在这个页面的数据库里。再运行一次 r14 会报「表已存在」，点本页底部的「重置数据库」就恢复原样。\n\n**哪些语句会改动数据库**\n\n- 改**结构**：`CREATE TABLE`、`ALTER TABLE`、`DROP TABLE`\n- 改**数据**：`INSERT`（加行）、`UPDATE`（改值）、`DELETE`（删行）\n- `SELECT` 只读，不管写得多复杂都不会改任何数据\n- `SELECT … INTO 新表`（SQL Server）= 建表 + 插入数据一步完成；`#` 开头是临时表，断开连接就消失，不带 `#` 是永久表。MySQL / SQLite 写成 `CREATE TABLE 新表 AS SELECT …`\n- `UPDATE` / `DELETE` 忘了写 WHERE 会改掉整张表。动手前先用同样的 WHERE 写一条 SELECT，确认行数对了再改\n\nDA 笔试基本只考 SELECT，这些知道用途就够了。"
+  },
+  {
+   "type": "text",
+   "md": "### 窗口函数：分组计算，但不压扁行\n\n> **标准定义 · 窗口函数 (window function)**\n>\n> 对「和当前行相关的一组行」做计算，把结果作为新的一列附在**每一行**上，行数不变。写法是 `函数() OVER (PARTITION BY 分组列 ORDER BY 排序列)`：PARTITION BY 决定怎么分组（可省略，省略就是整张表一组），ORDER BY 决定组内的先后顺序。\n>\n> *English: A window function computes across a set of related rows and returns a value for every row, without collapsing them like GROUP BY.*\n\n**白话版：「GROUP BY 是把每组压成一行；窗口函数是每行都留着，旁边加一列『我在组里排第几 / 上一行是多少』。」**\n\n用一个 5 行的小例子：\n\n| customer_id | order_date | ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY order_date) | LAG(order_date) OVER (同上) |\n|---|---|---|---|\n| 1 | 01-10 | 1 | NULL |\n| 1 | 02-03 | 2 | 01-10 |\n| 1 | 03-15 | 3 | 02-03 |\n| 2 | 01-12 | **1**（换客户，重新编号） | NULL（换客户，没有上一行） |\n| 2 | 02-20 | 2 | 01-12 |\n\n几个容易混的点：\n\n- `ROW_NUMBER()`、`RANK()`、`LAG()` 后面**必须跟 OVER**；PARTITION BY 只能写在 `OVER ( )` 括号里\n- PARTITION BY **不看行在表里原来的位置**：customer 1 的行就算在表里和 customer 2 穿插着，也会被归到同一组、按日期连续编号\n- `OVER ( )` **里面**的 ORDER BY 决定组内编号的顺序、谁是「上一行」；查询**最后**的 ORDER BY 只决定结果怎么排给你看，删掉它编号也不变\n- SQL Server 里，排名类函数的 `OVER ( )` 必须写 ORDER BY\n- 窗口函数在 SELECT 这一步才算出来，**不能写在 WHERE 里**。要「每个客户的第一张订单」，先在 CTE 里算出编号，外层再 `WHERE rn = 1`\n\n常用的几个：`ROW_NUMBER`（1, 2, 3, 4 连续编号）、`RANK`（1, 2, 2, 4 并列后跳号）、`DENSE_RANK`（1, 2, 2, 3 并列后不跳号）、`LAG` / `LEAD`（取上一行 / 下一行）、`SUM(…) OVER`（累计或组内合计）。"
+  },
+  {
+   "type": "sql-lab",
+   "db": "db.sql",
+   "items": [
+    {
+     "id": "r15",
+     "title": "ROW_NUMBER and LAG",
+     "zh": "组内编号和上一行",
+     "example": "SELECT customer_id, order_id, order_date,\n       ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY order_date) AS nth_order,\n       LAG(order_date) OVER (PARTITION BY customer_id ORDER BY order_date) AS previous_order\nFROM orders\nORDER BY customer_id, order_date;"
+    }
+   ]
+  },
+  {
+   "type": "text",
+   "md": "### LAG 能干什么\n\n只要问题里有「跟上次比」「跟上个月比」「变化了多少」，基本就要用 LAG，相当于 Excel 里引用上一格（`=B3-B2`）。不用 LAG 的话，要把表和自己 JOIN 一次，写起来麻烦得多。\n\n| 问题 | 写法 |\n|---|---|\n| 客户多久下一次单（补货周期） | 本次下单日期 − LAG(下单日期)，再取平均（Case 3.7） |\n| 这个月比上个月涨了多少 | 本月 − LAG(本月)，再除以 LAG(本月)（Case 1.8） |\n| 某个 SKU 有没有调过价 | `unit_price <> LAG(unit_price)` 的行就是调价点 |\n| 每天库存变动多少 | 今天库存 − LAG(今天库存) |\n\n`LEAD` 方向相反，取**下一行**。"
+  },
+  {
+   "type": "text",
+   "md": "### 日期：各家数据库差别最大的地方\n\nSQLite 没有真正的日期类型，'2026-06-30' 只是一串文字，不能直接相减。`julianday()` 把日期换成「从公元前 4713 年起算的天数」（天文学用的儒略日，所以单独看是一个两百多万、带 .5 的数），**两个相减就是相隔的天数**。和 Excel 一样：Excel 的日期其实也是一个数字（从 1900 年起算的天数），所以能直接 `=B2-A2`。\n\n| 用途 | SQLite（本课） | SQL Server | MySQL |\n|---|---|---|---|\n| 月份标签 | `strftime('%Y-%m', d)` | `FORMAT(d, 'yyyy-MM')` | `DATE_FORMAT(d, '%Y-%m')` |\n| 相隔天数 | `julianday(b) - julianday(a)` | `DATEDIFF(day, a, b)` | `DATEDIFF(b, a)` |\n| 加 7 天 | `date(d, '+7 day')` | `DATEADD(day, 7, d)` | `DATE_ADD(d, INTERVAL 7 DAY)` |\n| 今天 | `date('now')` | `CAST(GETDATE() AS date)` | `CURDATE()` |\n\nSQL Server 的 `DATEDIFF(day, a, b)` 是**早的日期在前**；它返回整数，所以 `AVG(DATEDIFF(…))` 也是整数，要小数写 `AVG(1.0 * DATEDIFF(…))`。"
+  },
+  {
+   "type": "sql-lab",
+   "db": "db.sql",
+   "items": [
+    {
+     "id": "r16",
+     "title": "Days between two dates",
+     "zh": "算相隔天数",
+     "example": "SELECT order_id, ship_date, delivered_date,\n       julianday(delivered_date) - julianday(ship_date) AS lead_days\nFROM shipments\nORDER BY lead_days DESC\nLIMIT 5;"
+    }
+   ]
+  },
+  {
+   "type": "text",
+   "md": "### 这一节你要带走的三句话\n\n1. 找「没有的东西」用 LEFT JOIN + IS NULL；两张明细表要各自先汇总再连接，否则数字会被放大。\n2. SELECT 的结果不会被保存；一条语句里复用中间结果用 CTE，跨语句用临时表。\n3. 窗口函数 = 分组计算但保留每一行；`OVER` 里的 ORDER BY 决定组内顺序，窗口函数不能写在 WHERE 里。"
+  },
+  {
+   "type": "think",
+   "q": "**（实践）** 改写 r15：只返回每个客户的**第一张**订单。",
+   "a": "`WITH r AS (SELECT customer_id, order_id, order_date, ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY order_date) AS rn FROM orders) SELECT customer_id, order_id, order_date FROM r WHERE rn = 1;` 窗口函数不能直接写在 WHERE 里，所以先在 CTE 里算出 rn，外层再筛。要最新一张，把 OVER 里的排序改成 `ORDER BY order_date DESC`。"
+  },
+  {
+   "type": "think",
+   "q": "**（概念辨析）** `SELECT customer_id, COUNT(*) FROM orders GROUP BY customer_id` 和 `SELECT customer_id, COUNT(*) OVER (PARTITION BY customer_id) FROM orders` 各返回几行？",
+   "a": "第一条每个客户一行（有订单的客户数）；第二条行数和 orders 表一样多（40 行），每一行旁边都附上这个客户的订单总数。这就是「压扁」和「不压扁」的区别。"
+  },
+  {
+   "type": "think",
+   "q": "**（联系工作）** 在「Excel → SQL Server → Power BI」这类报表流程里，哪些计算适合先用 SQL 的窗口函数算好，而不是放到 Power BI 里用 DAX？",
+   "a": "需要逐行「排名、取上一行、组内累计」又要在数据进入模型之前就算好的地方，比如每个供应商最近一次交货、每张 PO 距上一张的间隔天数。在 SQL 里算好，模型更简单，刷新也更快；要随切片器动态变化的计算（比如跟着筛选变的排名）才放在 DAX 里。"
+  },
+  {
+   "type": "keywords",
+   "items": [
+    [
+     "分组后筛选",
+     "HAVING",
+     "对汇总值筛选，在 GROUP BY 之后执行"
+    ],
+    [
+     "内连接",
+     "INNER JOIN",
+     "只保留两边都配得上的行"
+    ],
+    [
+     "左连接",
+     "LEFT JOIN",
+     "保留左表所有行，配不上的右边为 NULL"
+    ],
+    [
+     "行数放大",
+     "row fan-out",
+     "一对多连接后，「一」那边的行被重复"
+    ],
+    [
+     "条件判断",
+     "CASE WHEN",
+     "SQL 里的 if / else"
+    ],
+    [
+     "条件汇总",
+     "conditional aggregation",
+     "SUM(CASE WHEN … THEN … ELSE 0 END)"
+    ],
+    [
+     "公用表表达式",
+     "CTE (WITH)",
+     "只在当前语句里有效的「命名中间结果」"
+    ],
+    [
+     "子查询",
+     "subquery",
+     "写在另一条查询里面的查询"
+    ],
+    [
+     "临时表",
+     "temp table",
+     "同一连接里可以反复用；SQL Server 以 # 开头"
+    ],
+    [
+     "窗口函数",
+     "window function",
+     "分组计算但保留每一行"
+    ],
+    [
+     "分区",
+     "PARTITION BY",
+     "窗口函数的分组方式"
+    ],
+    [
+     "上一行 / 下一行",
+     "LAG / LEAD",
+     "取组内前一行 / 后一行的值"
+    ],
+    [
+     "日期差",
+     "DATEDIFF",
+     "SQL Server 算相隔天数：DATEDIFF(day, 早, 晚)"
+    ],
+    [
+     "数据定义 / 数据操作",
+     "DDL / DML",
+     "CREATE、DROP 改结构；INSERT、UPDATE、DELETE 改数据"
+    ]
+   ]
+  }
+ ],
+ "references": [
+  {
+   "title": "SQLite 官方文档：窗口函数",
+   "url": "https://www.sqlite.org/windowfunctions.html",
+   "note": "OVER、PARTITION BY、窗口范围"
+  },
+  {
+   "title": "Microsoft Learn：OVER 子句（T-SQL）",
+   "url": "https://learn.microsoft.com/en-us/sql/t-sql/queries/select-over-clause-transact-sql",
+   "note": "SQL Server 的窗口函数写法"
+  },
+  {
+   "title": "Microsoft Learn：DATEDIFF（T-SQL）",
+   "url": "https://learn.microsoft.com/en-us/sql/t-sql/functions/datediff-transact-sql",
+   "note": "SQL Server 算日期差"
+  },
+  {
+   "title": "SQLite 官方文档：SQL 语法",
+   "url": "https://www.sqlite.org/lang.html",
+   "note": "本课练习用的 SQLite 写法"
+  }
+ ],
+ "quiz": {
+  "questions": [
+   {
+    "q": "一列的值依次是 100、90、90、80，按从大到小排。`RANK()` 给 80 的排名是：",
+    "options": [
+     "3",
+     "2",
+     "5",
+     "4"
+    ],
+    "answer": 3,
+    "explain": "RANK 并列后跳号：1、2、2、4。DENSE_RANK 不跳号，会给 3；ROW_NUMBER 连续编号，也是 4，但两个 90 会被分成 2 和 3。"
+   },
+   {
+    "q": "上一条查询 `SELECT … FROM order_lines GROUP BY order_id;` 已经跑完，想在下一条查询里用它的结果，应该：",
+    "options": [
+     "把它存成临时表（SQLite：CREATE TEMP TABLE … AS SELECT；SQL Server：SELECT … INTO #t）",
+     "直接在下一条里写 FROM 上一条查询的别名",
+     "去掉上一条末尾的分号，结果就会保留",
+     "在上一条末尾加 ORDER BY，结果就会保存"
+    ],
+    "answer": 0,
+    "explain": "SELECT 的结果只是显示，不会保存。要跨语句复用，存成临时表；在同一条语句里复用，用 CTE。"
+   },
+   {
+    "q": "`customers LEFT JOIN orders ON …` 之后加上 `WHERE o.order_id IS NULL`，得到的是：",
+    "options": [
+     "所有客户",
+     "没下过单的客户",
+     "下过单的客户",
+     "订单里找不到客户的订单"
+    ],
+    "answer": 1,
+    "explain": "LEFT JOIN 保留所有客户，没有订单的客户在订单这一侧是 NULL；再筛 order_id IS NULL，剩下的就是没下过单的客户。"
+   }
+  ]
+ }
+}

@@ -1,0 +1,72 @@
+{
+  "id": "sql-case",
+  "title": "SQL 面试冲刺：速查 + Case Study 练习",
+  "source": {
+    "name": "SQLite 官方文档 / Microsoft Learn T-SQL 参考（语法参考，只引用）",
+    "url": "https://www.sqlite.org/lang.html"
+  },
+  "order": 18,
+  "order_note": "选修，求职准备：DA / BA 岗位的 SQL 笔试前用；可以接在 sql-0 后面，也可以单独做",
+  "tier": "elective",
+  "tags": [
+    "面试"
+  ],
+  "units": [
+    {
+      "id": "u01",
+      "title": "SQL 速查（上）：查询骨架、筛选、排序与汇总",
+      "en": "SQL Refresher I: Query Shape, Filtering, Sorting & Aggregates",
+      "minutes": 35,
+      "file": "u01.json",
+      "direct": true
+    },
+    {
+      "id": "u02",
+      "title": "SQL 速查（下）：HAVING、JOIN、CASE、CTE、窗口函数与日期",
+      "en": "SQL Refresher II: HAVING, JOIN, CASE, CTEs, Window Functions & Dates",
+      "minutes": 45,
+      "file": "u02.json",
+      "direct": true
+    },
+    {
+      "id": "u03",
+      "title": "Case 1 销售表现（上）：分组、连表、子查询与行转列",
+      "en": "Case 1 Sales Performance I: Grouping, Joins, Subqueries & Pivot",
+      "minutes": 40,
+      "file": "u03.json",
+      "direct": true
+    },
+    {
+      "id": "u04",
+      "title": "Case 1 销售表现（下）：累计、环比、Top N 与占比",
+      "en": "Case 1 Sales Performance II: Running Totals, MoM, Top N & Shares",
+      "minutes": 45,
+      "file": "u04.json",
+      "direct": true
+    },
+    {
+      "id": "u05",
+      "title": "Case 2 库存与补货：安全库存、字符串、查重复与覆盖月数",
+      "en": "Case 2 Inventory & Replenishment: Safety Stock, Strings, Duplicates & Months of Cover",
+      "minutes": 40,
+      "file": "u05.json",
+      "direct": true
+    },
+    {
+      "id": "u06",
+      "title": "Case 3 客户与配送（上）：时效、准时率、最新记录与异常清单",
+      "en": "Case 3 Customers & Delivery I: Lead Time, On-time Rate, Latest Rows & Exception Lists",
+      "minutes": 35,
+      "file": "u06.json",
+      "direct": true
+    },
+    {
+      "id": "u07",
+      "title": "Case 3 客户与配送（下）：自连接、再下单间隔、排名与补全月份",
+      "en": "Case 3 Customers & Delivery II: Self Join, Re-order Gaps, Ranking & Filling Months",
+      "minutes": 40,
+      "file": "u07.json",
+      "direct": true
+    }
+  ]
+}

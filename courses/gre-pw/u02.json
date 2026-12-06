@@ -1,0 +1,354 @@
+{
+ "id": "u02",
+ "title": "高频补充（19 词）",
+ "en": "Familiar words, unfamiliar meanings · high-frequency extras",
+ "minutes": 23,
+ "objectives": [
+  "分清每个词的**常见意思**和 GRE 里考的**不常见意思**",
+  "读例句，体会这个意思在句子里怎么用，遇到时能马上反应过来",
+  "做完 5 道小测验：选项里会故意放常见意思，别被它带走"
+ ],
+ "blocks": [
+  {
+   "type": "vocab",
+   "items": [
+    {
+     "w": "base",
+     "pos": "adj.",
+     "common": "（n.）底部，基础，基地",
+     "zh": "卑鄙的，卑劣的；（金属）低劣的",
+     "en": "morally low; without dignity or honor",
+     "ex": [
+      {
+       "en": "He was accused of acting from [[base]] motives such as greed and envy.",
+       "zh": "他被指责出于贪婪、嫉妒这类卑劣的动机行事。",
+       "src": "自编例句（你提到的）"
+      },
+      {
+       "en": "Alchemists hoped to turn [[base]] metals into gold.",
+       "zh": "炼金术士希望把贱金属变成黄金。",
+       "src": "自编例句"
+      }
+     ]
+    },
+    {
+     "w": "sanction",
+     "pos": "v./n.",
+     "common": "制裁",
+     "zh": "批准，认可（也有\"制裁\"义，两个意思相反都要记）",
+     "en": "to give official approval; also a penalty",
+     "ex": [
+      {
+       "en": "The committee refused to [[sanction]] the use of public funds for the project.",
+       "zh": "委员会拒绝批准把公款用于这个项目。",
+       "src": "自编例句"
+      }
+     ]
+    },
+    {
+     "w": "temper",
+     "pos": "v.",
+     "common": "（n.）脾气",
+     "zh": "缓和，调和，使温和",
+     "en": "to moderate or soften",
+     "ex": [
+      {
+       "en": "She [[tempered]] her criticism with a few words of encouragement.",
+       "zh": "她批评时加了几句鼓励，让语气缓和一些。",
+       "src": "自编例句"
+      }
+     ]
+    },
+    {
+     "w": "check",
+     "pos": "v./n.",
+     "common": "检查",
+     "zh": "抑制，阻止",
+     "en": "to stop or slow the progress of",
+     "ex": [
+      {
+       "en": "New regulations were introduced to [[check]] the spread of the disease.",
+       "zh": "出台了新规来遏制疾病的传播。",
+       "src": "自编例句"
+      }
+     ]
+    },
+    {
+     "w": "stem",
+     "pos": "v.",
+     "common": "（n.）茎",
+     "zh": "阻止，遏制（stem the flow / tide）；stem from = 源于",
+     "en": "to stop or restrict the flow of",
+     "ex": [
+      {
+       "en": "The government struggled to [[stem]] the flow of capital out of the country.",
+       "zh": "政府费力地想阻止资本外流。",
+       "src": "自编例句"
+      }
+     ]
+    },
+    {
+     "w": "arrest",
+     "pos": "v.",
+     "common": "逮捕",
+     "zh": "阻止，使停止；吸引（注意力）",
+     "en": "to stop or check; to catch attention",
+     "ex": [
+      {
+       "en": "Early treatment can [[arrest]] the progress of the disease.",
+       "zh": "早期治疗可以阻止病情发展。",
+       "src": "自编例句"
+      }
+     ]
+    },
+    {
+     "w": "table",
+     "pos": "v.",
+     "common": "（n.）桌子",
+     "zh": "搁置（美式）；提交讨论（英式）",
+     "en": "to postpone consideration of (US)",
+     "ex": [
+      {
+       "en": "The board voted to [[table]] the proposal until next year.",
+       "zh": "董事会投票决定把这项提议搁置到明年。",
+       "src": "自编例句"
+      }
+     ]
+    },
+    {
+     "w": "champion",
+     "pos": "v.",
+     "common": "（n.）冠军",
+     "zh": "拥护，支持，为……奋斗",
+     "en": "to support or defend a cause",
+     "ex": [
+      {
+       "en": "She has long [[championed]] the rights of migrant workers.",
+       "zh": "她长期为外来务工人员的权益奔走。",
+       "src": "自编例句"
+      }
+     ]
+    },
+    {
+     "w": "pedestrian",
+     "pos": "adj.",
+     "common": "（n.）行人",
+     "zh": "平庸的，乏味的",
+     "en": "dull and unimaginative",
+     "ex": [
+      {
+       "en": "The plot was clever, but the dialogue was [[pedestrian]].",
+       "zh": "情节很巧妙，但对白平淡无奇。",
+       "src": "自编例句"
+      }
+     ]
+    },
+    {
+     "w": "founder",
+     "pos": "v.",
+     "common": "（n.）创始人",
+     "zh": "失败，垮掉；（船）沉没",
+     "en": "to fail or collapse",
+     "ex": [
+      {
+       "en": "The peace talks [[foundered]] over the question of borders.",
+       "zh": "和谈因边界问题而破裂。",
+       "src": "自编例句"
+      }
+     ]
+    },
+    {
+     "w": "telling",
+     "pos": "adj.",
+     "common": "（tell）讲述",
+     "zh": "有说服力的，能说明问题的",
+     "en": "revealing; significant",
+     "ex": [
+      {
+       "en": "His silence on the issue was [[telling]].",
+       "zh": "他在这个问题上保持沉默，本身就很说明问题。",
+       "src": "自编例句"
+      }
+     ]
+    },
+    {
+     "w": "wanting",
+     "pos": "adj.",
+     "common": "（want）想要",
+     "zh": "缺乏的，不够好的",
+     "en": "lacking; not good enough",
+     "ex": [
+      {
+       "en": "The plan was found [[wanting]] in several important respects.",
+       "zh": "这个计划在几个重要方面都被认为有欠缺。",
+       "src": "自编例句"
+      }
+     ]
+    },
+    {
+     "w": "compromise",
+     "pos": "v.",
+     "common": "妥协",
+     "zh": "危及，损害（名誉、安全）",
+     "en": "to put at risk or weaken",
+     "ex": [
+      {
+       "en": "A single leaked password can [[compromise]] the security of the whole system.",
+       "zh": "一个泄露的密码就可能危及整个系统的安全。",
+       "src": "自编例句"
+      }
+     ]
+    },
+    {
+     "w": "betray",
+     "pos": "v.",
+     "common": "背叛",
+     "zh": "（无意中）流露，暴露",
+     "en": "to reveal unintentionally",
+     "ex": [
+      {
+       "en": "Her trembling voice [[betrayed]] her anxiety.",
+       "zh": "她发抖的声音暴露了她的焦虑。",
+       "src": "自编例句"
+      },
+      {
+       "en": "And “style” was not just a well-turned sentence: poor expression, it was believed, [[betrayed]] poor thought.",
+       "zh": "而且\"风格\"不只是措辞讲究的句子：人们认为，表达拙劣暴露出思想拙劣。",
+       "src": "GRE 课上例题 · 三空（a departure from / indifference / betrayed）"
+      }
+     ]
+    },
+    {
+     "w": "economy",
+     "pos": "n.",
+     "common": "经济",
+     "zh": "节约，简洁（economy of words 文字简练）",
+     "en": "careful, efficient use of something",
+     "ex": [
+      {
+       "en": "The poem is admired for its [[economy]] of language.",
+       "zh": "这首诗因语言简练而受称赞。",
+       "src": "自编例句"
+      }
+     ]
+    },
+    {
+     "w": "license",
+     "pos": "n.",
+     "common": "执照",
+     "zh": "放纵，过度自由；（艺术上的）自由发挥",
+     "en": "excessive freedom; freedom to depart from rules",
+     "ex": [
+      {
+       "en": "The film takes considerable [[license]] with the historical facts.",
+       "zh": "这部电影在史实上做了相当大的自由发挥。",
+       "src": "自编例句"
+      }
+     ]
+    },
+    {
+     "w": "appreciate",
+     "pos": "v.",
+     "common": "欣赏，感激",
+     "zh": "（价值）上涨，增值",
+     "en": "to rise in value",
+     "ex": [
+      {
+       "en": "Property in the area has [[appreciated]] steadily over the past decade.",
+       "zh": "过去十年，这一带的房产稳步升值。",
+       "src": "自编例句"
+      }
+     ]
+    },
+    {
+     "w": "bent",
+     "pos": "n.",
+     "common": "（bend）弯曲",
+     "zh": "天赋，倾向",
+     "en": "a natural talent or inclination",
+     "ex": [
+      {
+       "en": "Even as a child he showed a scientific [[bent]].",
+       "zh": "他从小就显示出科学方面的天赋。",
+       "src": "自编例句"
+      }
+     ]
+    },
+    {
+     "w": "discriminating",
+     "pos": "adj.",
+     "common": "（discriminate）歧视",
+     "zh": "有辨别力的，有眼光的",
+     "en": "having good judgment or taste",
+     "ex": [
+      {
+       "en": "The shop caters to [[discriminating]] collectors.",
+       "zh": "这家店面向有眼光的收藏家。",
+       "src": "自编例句"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "references": [],
+ "quiz": {
+  "questions": [
+   {
+    "q": "下面句子里 **sanction** 的意思最接近：\n\n> The committee refused to **sanction** the use of public funds for the project.",
+    "options": [
+     "批准，认可（也有\"制裁\"义，两个意思相反都要记）",
+     "制裁",
+     "有说服力的，能说明问题的",
+     "搁置（美式）；提交讨论（英式）"
+    ],
+    "answer": 0,
+    "explain": "sanction 在这里是「批准，认可（也有\"制裁\"义，两个意思相反都要记）」，不是常见意思「制裁」。"
+   },
+   {
+    "q": "下面句子里 **temper** 的意思最接近：\n\n> She **tempered** her criticism with a few words of encouragement.",
+    "options": [
+     "（n.）脾气",
+     "缓和，调和，使温和",
+     "批准，认可（也有\"制裁\"义，两个意思相反都要记）",
+     "搁置（美式）；提交讨论（英式）"
+    ],
+    "answer": 1,
+    "explain": "temper 在这里是「缓和，调和，使温和」，不是常见意思「（n.）脾气」。"
+   },
+   {
+    "q": "下面句子里 **bent** 的意思最接近：\n\n> Even as a child he showed a scientific **bent**.",
+    "options": [
+     "（价值）上涨，增值",
+     "（bend）弯曲",
+     "天赋，倾向",
+     "缺乏的，不够好的"
+    ],
+    "answer": 2,
+    "explain": "bent 在这里是「天赋，倾向」，不是常见意思「（bend）弯曲」。"
+   },
+   {
+    "q": "下面句子里 **wanting** 的意思最接近：\n\n> The plan was found **wanting** in several important respects.",
+    "options": [
+     "批准，认可（也有\"制裁\"义，两个意思相反都要记）",
+     "卑鄙的，卑劣的；（金属）低劣的",
+     "（want）想要",
+     "缺乏的，不够好的"
+    ],
+    "answer": 3,
+    "explain": "wanting 在这里是「缺乏的，不够好的」，不是常见意思「（want）想要」。"
+   },
+   {
+    "q": "下面句子里 **betray** 的意思最接近：\n\n> Her trembling voice **betrayed** her anxiety.",
+    "options": [
+     "（无意中）流露，暴露",
+     "节约，简洁（economy of words 文字简练）",
+     "危及，损害（名誉、安全）",
+     "背叛"
+    ],
+    "answer": 0,
+    "explain": "betray 在这里是「（无意中）流露，暴露」，不是常见意思「背叛」。"
+   }
+  ]
+ }
+}

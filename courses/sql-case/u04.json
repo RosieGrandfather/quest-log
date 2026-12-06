@@ -1,0 +1,255 @@
+{
+ "id": "u04",
+ "title": "Case 1 销售表现（下）：累计、环比、Top N 与占比",
+ "en": "Case 1 Sales Performance II: Running Totals, MoM, Top N & Shares",
+ "minutes": 45,
+ "objectives": [
+  "用 `SUM() OVER (ORDER BY …)` 算 **累计值 (running total)**",
+  "用 **LAG** 算 **环比 (month-over-month)** 增长率，并处理第一个月的 NULL",
+  "用 **ROW_NUMBER + PARTITION BY** 做 **每组前 N 名 (top N per group)**",
+  "用 `SUM() OVER (PARTITION BY …)` 算 **组内占比**，用 `HAVING COUNT(DISTINCT …) = (子查询)` 找「全都有」的记录"
+ ],
+ "blocks": [
+  {
+   "type": "sql-lab",
+   "db": "db.sql",
+   "case": {
+    "title": "Case 1 · Sales performance",
+    "story": "You are a data analyst at a medical-device distributor selling in Singapore, Malaysia and Vietnam. The sales director wants to understand revenue by customer, product and month for January–June 2026. Each order has one or more order lines; revenue for a line is `qty` × `unit_price`.\n\n你是一家医疗器械分销商的数据分析师，客户在新加坡、马来西亚和越南。销售总监想看 2026 年 1–6 月按客户、产品、月份的销售情况。每张订单有一行或多行明细，一行的销售额 = `qty` × `unit_price`。",
+    "tables": [
+     {
+      "name": "customers",
+      "desc": "One row per customer. 每个客户一行",
+      "cols": [
+       [
+        "customer_id",
+        "integer, primary key"
+       ],
+       [
+        "customer_name",
+        "text"
+       ],
+       [
+        "country",
+        "'Singapore', 'Malaysia' or 'Vietnam'"
+       ],
+       [
+        "channel",
+        "'Retail', 'Clinic', 'eCommerce' or 'Distributor'"
+       ]
+      ]
+     },
+     {
+      "name": "orders",
+      "desc": "One row per order (order header). 订单抬头，每张订单一行",
+      "cols": [
+       [
+        "order_id",
+        "integer, primary key"
+       ],
+       [
+        "customer_id",
+        "→ customers.customer_id"
+       ],
+       [
+        "order_date",
+        "date, 'YYYY-MM-DD'"
+       ],
+       [
+        "status",
+        "'Shipped', 'Pending' or 'Cancelled'"
+       ]
+      ]
+     },
+     {
+      "name": "order_lines",
+      "desc": "One row per product on an order. 订单明细，每张订单里的每个产品一行",
+      "cols": [
+       [
+        "order_id",
+        "→ orders.order_id"
+       ],
+       [
+        "line_no",
+        "line number within the order"
+       ],
+       [
+        "sku",
+        "→ products.sku"
+       ],
+       [
+        "qty",
+        "units ordered"
+       ],
+       [
+        "unit_price",
+        "price actually charged per unit"
+       ]
+      ]
+     },
+     {
+      "name": "products",
+      "desc": "Product master. 产品主数据",
+      "cols": [
+       [
+        "sku",
+        "text, primary key"
+       ],
+       [
+        "product_name",
+        "text"
+       ],
+       [
+        "category",
+        "'Blood Pressure', 'Respiratory' or 'Thermometer'"
+       ],
+       [
+        "unit_price",
+        "list price"
+       ]
+      ]
+     }
+    ]
+   },
+   "items": [
+    {
+     "id": "1.7",
+     "title": "Cumulative revenue",
+     "level": "Medium",
+     "concept": "Window: running total",
+     "q": "Show Shipped revenue per month and a running (cumulative) total. Return `month`, `revenue`, `running_total`, oldest first.",
+     "hint": "Monthly totals in a CTE, then SUM(revenue) OVER (ORDER BY month).",
+     "answer": "WITH monthly AS (\n  SELECT strftime('%Y-%m', o.order_date) AS month,\n         SUM(ol.qty * ol.unit_price)       AS revenue\n  FROM orders o\n  JOIN order_lines ol ON ol.order_id = o.order_id\n  WHERE o.status = 'Shipped'\n  GROUP BY strftime('%Y-%m', o.order_date)\n)\nSELECT month, revenue,\n       SUM(revenue) OVER (ORDER BY month) AS running_total\nFROM monthly\nORDER BY month;",
+     "zh": "累计销售额",
+     "qzh": "每个月的 Shipped 销售额，再加一列从 1 月开始的累计值，返回 `month`、`revenue`、`running_total`，按月份从早到晚。",
+     "ordered": true,
+     "ss": "Month label in SQL Server: FORMAT(o.order_date, 'yyyy-MM')."
+    },
+    {
+     "id": "1.8",
+     "title": "Month-over-month growth",
+     "level": "Hard",
+     "concept": "Window: LAG",
+     "q": "For Shipped revenue per month, show the previous month's revenue and the percentage change. Return `month`, `revenue`, `prev_revenue`, `pct_change` (rounded to 1 decimal). The first month has NULL for both.",
+     "hint": "LAG(revenue) OVER (ORDER BY month). Use 100.0 to avoid integer division.",
+     "answer": "WITH monthly AS (\n  SELECT strftime('%Y-%m', o.order_date) AS month,\n         SUM(ol.qty * ol.unit_price)       AS revenue\n  FROM orders o\n  JOIN order_lines ol ON ol.order_id = o.order_id\n  WHERE o.status = 'Shipped'\n  GROUP BY strftime('%Y-%m', o.order_date)\n)\nSELECT month, revenue,\n       LAG(revenue) OVER (ORDER BY month) AS prev_revenue,\n       ROUND(100.0 * (revenue - LAG(revenue) OVER (ORDER BY month))\n             / LAG(revenue) OVER (ORDER BY month), 1) AS pct_change\nFROM monthly\nORDER BY month;",
+     "zh": "环比增长",
+     "qzh": "每个月的 Shipped 销售额，加上上个月的销售额和增长百分比，返回 `month`、`revenue`、`prev_revenue`、`pct_change`（保留 1 位小数）；第一个月这两列是 NULL。",
+     "ordered": true
+    },
+    {
+     "id": "1.9",
+     "title": "Top 2 products per category",
+     "level": "Hard",
+     "concept": "Window: ROW_NUMBER, top N per group",
+     "q": "Using non-cancelled orders, find the 2 highest-revenue products in each `category`. Return `category`, `sku`, `revenue`, `rn`.",
+     "hint": "CTE with revenue per (category, sku); then ROW_NUMBER() OVER (PARTITION BY category ORDER BY revenue DESC); keep rn <= 2 in the outer query.",
+     "answer": "WITH prod_rev AS (\n  SELECT p.category, p.sku,\n         SUM(ol.qty * ol.unit_price) AS revenue\n  FROM order_lines ol\n  JOIN orders o   ON o.order_id = ol.order_id\n  JOIN products p ON p.sku = ol.sku\n  WHERE o.status <> 'Cancelled'\n  GROUP BY p.category, p.sku\n), ranked AS (\n  SELECT category, sku, revenue,\n         ROW_NUMBER() OVER (PARTITION BY category ORDER BY revenue DESC) AS rn\n  FROM prod_rev\n)\nSELECT category, sku, revenue, rn\nFROM ranked\nWHERE rn <= 2;",
+     "zh": "每个品类销售额前 2 的产品",
+     "qzh": "只算非 Cancelled 订单，找出每个 `category` 里销售额最高的 2 个产品，返回 `category`、`sku`、`revenue`、`rn`。"
+    },
+    {
+     "id": "1.10",
+     "title": "Customer share of country",
+     "level": "Hard",
+     "concept": "Window: SUM OVER PARTITION",
+     "q": "For non-cancelled orders, show each customer's revenue and its percentage of their country's total revenue. Return `country`, `customer_name`, `revenue`, `pct_of_country` (1 decimal).",
+     "hint": "Revenue per customer in a CTE; SUM(revenue) OVER (PARTITION BY country) puts the country total on every row.",
+     "answer": "WITH cust_rev AS (\n  SELECT c.country, c.customer_name,\n         SUM(ol.qty * ol.unit_price) AS revenue\n  FROM customers c\n  JOIN orders o       ON o.customer_id = c.customer_id\n  JOIN order_lines ol ON ol.order_id  = o.order_id\n  WHERE o.status <> 'Cancelled'\n  GROUP BY c.country, c.customer_name\n)\nSELECT country, customer_name, revenue,\n       ROUND(100.0 * revenue / SUM(revenue) OVER (PARTITION BY country), 1) AS pct_of_country\nFROM cust_rev;",
+     "zh": "客户占所在国家的比例",
+     "qzh": "只算非 Cancelled 订单，算每个客户的销售额，以及它占所在国家总销售额的百分比，返回 `country`、`customer_name`、`revenue`、`pct_of_country`（1 位小数）。"
+    },
+    {
+     "id": "1.11",
+     "title": "Customers buying every category",
+     "level": "Hard",
+     "concept": "HAVING COUNT(DISTINCT) = subquery",
+     "q": "Find customers who have bought at least one product from every `category` in {{products}} (non-cancelled orders). Return `customer_id` and `categories_bought`.",
+     "hint": "COUNT(DISTINCT p.category) per customer, compared with (SELECT COUNT(DISTINCT category) FROM products).",
+     "answer": "SELECT o.customer_id, COUNT(DISTINCT p.category) AS categories_bought\nFROM orders o\nJOIN order_lines ol ON ol.order_id = o.order_id\nJOIN products p     ON p.sku = ol.sku\nWHERE o.status <> 'Cancelled'\nGROUP BY o.customer_id\nHAVING COUNT(DISTINCT p.category) = (SELECT COUNT(DISTINCT category) FROM products);",
+     "zh": "买齐所有品类的客户",
+     "qzh": "在非 Cancelled 订单里，{{products}} 的每个 `category` 都至少买过一个产品的客户，返回 `customer_id`、`categories_bought`。"
+    }
+   ]
+  },
+  {
+   "type": "keywords",
+   "items": [
+    [
+     "累计值",
+     "running total",
+     "SUM(x) OVER (ORDER BY 时间)"
+    ],
+    [
+     "环比",
+     "month-over-month (MoM)",
+     "（本月 − 上月）÷ 上月"
+    ],
+    [
+     "每组前 N 名",
+     "top N per group",
+     "ROW_NUMBER() OVER (PARTITION BY 组 ORDER BY 值 DESC) ≤ N"
+    ],
+    [
+     "组内占比",
+     "share of group total",
+     "x ÷ SUM(x) OVER (PARTITION BY 组)"
+    ],
+    [
+     "关系除法",
+     "relational division",
+     "「买齐所有品类」这类「全部都有」的问题"
+    ]
+   ]
+  }
+ ],
+ "references": [
+  {
+   "title": "SQLite 官方文档：SQL 语法",
+   "url": "https://www.sqlite.org/lang.html",
+   "note": "本课练习用的 SQLite 写法"
+  },
+  {
+   "title": "LeetCode：SQL 50 题学习计划",
+   "url": "https://leetcode.com/studyplan/top-sql-50/",
+   "note": "做完本课后接着刷；可以选 MS SQL Server 写法"
+  }
+ ],
+ "quiz": {
+  "questions": [
+   {
+    "q": "题 1.9 为什么要先在 CTE 里算出 rn，再在外层写 `WHERE rn <= 2`？",
+    "options": [
+     "因为 CTE 运行更快",
+     "因为窗口函数在 SELECT 阶段才算出来，WHERE 执行时它还不存在",
+     "因为 ROW_NUMBER 只能在 CTE 里用",
+     "因为 WHERE 不能和 ORDER BY 一起用"
+    ],
+    "answer": 1,
+    "explain": "执行顺序是 WHERE 在 SELECT 之前，窗口函数的结果在 SELECT 阶段才产生，所以要放进 CTE 或子查询，外层再筛。"
+   },
+   {
+    "q": "题 1.8 里，第一个月的 `pct_change` 为什么是 NULL？",
+    "options": [
+     "因为第一个月没有销售",
+     "因为 ROUND 不能处理第一行",
+     "因为数据缺失",
+     "因为第一个月没有上一行，LAG 返回 NULL，任何数和 NULL 运算都得 NULL"
+    ],
+    "answer": 3,
+    "explain": "LAG 在组内第一行取不到上一行，返回 NULL；NULL 参与加减乘除结果都是 NULL。"
+   },
+   {
+    "q": "`SUM(revenue) OVER (PARTITION BY country)` 的作用是：",
+    "options": [
+     "把每个国家压成一行",
+     "算出从第一行到当前行的累计值",
+     "在每一行旁边附上这个客户所在国家的总销售额",
+     "按国家排序"
+    ],
+    "answer": 2,
+    "explain": "没有 ORDER BY 的 SUM OVER (PARTITION BY …) 是组内合计，每行都附上同一个总数，行数不变；加了 ORDER BY 才变成累计。"
+   }
+  ]
+ }
+}

@@ -6,6 +6,7 @@ import { escapeHTML } from '../core/html.js';
 import { practiceHTML } from './practice.js';
 import { qsetHTML } from './qset.js';
 import { essayHTML } from './essay.js';
+import { sqlLabHTML } from './sqllab.js';
 
 /* marked 会把公式里的 _ 和 * 当成斜体，所以先把 $...$ / $$...$$ 换成占位符，排版完再换回来 */
 export function mdToHTML(md){
@@ -55,6 +56,11 @@ function videoHTML(b){
 
 
 /* ---------- 词汇课：单词卡 + 例句短文 ---------- */
+/* 常见词僻义课（gre-pw）的单词卡多两样：common 常见意思、ex 例句（英文原句 [[词]] 高亮 + 中文 + 出处） */
+function exampleHTML(e){
+  const en = escapeHTML(e.en||'').replace(/\[\[([^\]|]+)(?:\|[^\]]+)?\]\]/g, (_, surf)=> `<mark class="vex-w">${surf}</mark>`);
+  return `<div class="vex"><div class="vex-en">${en}</div>${e.zh?`<div class="vex-zh">${escapeHTML(e.zh)}</div>`:''}${e.src?`<div class="vex-src">${escapeHTML(e.src)}</div>`:''}</div>`;
+}
 function vocabCard(it){
   const chips = (label, cls, arr)=> arr && arr.length
     ? `<span class="vrel-row"><span class="vlabel ${cls}">${label}</span>${arr.map(x=>`<span class="vchip">${escapeHTML(x)}</span>`).join('')}</span>` : '';
@@ -65,8 +71,10 @@ function vocabCard(it){
     <div class="vmark" role="group" aria-label="${escapeHTML(it.w)} 会不会">
       <button type="button" class="vm vm-know" data-w="${escapeHTML(it.w)}" data-v="know" aria-pressed="false">会</button>
       <button type="button" class="vm vm-no" data-w="${escapeHTML(it.w)}" data-v="unknown" aria-pressed="false">不会</button></div>
-    <div class="vzh">${escapeHTML(it.zh||'')}</div>
+    ${it.common?`<div class="vcommon"><span class="vlabel vcm">常见</span>${escapeHTML(it.common)}</div>`:''}
+    <div class="vzh">${it.common?'<span class="vlabel vgre">GRE</span>':''}${escapeHTML(it.zh||'')}</div>
     <div class="ven">${escapeHTML(it.en||'')}</div>
+    ${(it.ex||[]).map(exampleHTML).join('')}
     <div class="vrel">${chips('近','vsyn',it.syn)}${chips('反','vant',it.ant)}</div>
     ${it.root?`<div class="vroot"><span class="vlabel vrt">拆</span><span class="vroot-txt">${escapeHTML(it.root)}</span></div>`:''}
     ${it.rel&&it.rel.length?`<div class="vrel">${chips('同根','vcog',it.rel)}</div>`:''}
@@ -119,6 +127,7 @@ function blockHTML(b){
     case 'gre-set': return practiceHTML(b);
     case 'gre-qset': return qsetHTML(b);
     case 'gre-essay': return essayHTML(b);
+    case 'sql-lab': return sqlLabHTML(b, mdToHTML);
     default: return '';
   }
 }

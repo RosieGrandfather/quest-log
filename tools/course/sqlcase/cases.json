@@ -1,0 +1,555 @@
+[
+ {
+  "id": "1",
+  "title": "Sales performance",
+  "story": "You are a data analyst at a medical-device distributor selling in Singapore, Malaysia and Vietnam. The sales director wants to understand revenue by customer, product and month for January–June 2026. Each order has one or more order lines; revenue for a line is `qty` × `unit_price`.",
+  "tables": [
+   {
+    "name": "customers",
+    "desc": "One row per customer.",
+    "cols": [
+     [
+      "customer_id",
+      "integer, primary key"
+     ],
+     [
+      "customer_name",
+      "text"
+     ],
+     [
+      "country",
+      "'Singapore', 'Malaysia' or 'Vietnam'"
+     ],
+     [
+      "channel",
+      "'Retail', 'Clinic', 'eCommerce' or 'Distributor'"
+     ]
+    ]
+   },
+   {
+    "name": "orders",
+    "desc": "One row per order (order header).",
+    "cols": [
+     [
+      "order_id",
+      "integer, primary key"
+     ],
+     [
+      "customer_id",
+      "→ customers.customer_id"
+     ],
+     [
+      "order_date",
+      "date, 'YYYY-MM-DD'"
+     ],
+     [
+      "status",
+      "'Shipped', 'Pending' or 'Cancelled'"
+     ]
+    ]
+   },
+   {
+    "name": "order_lines",
+    "desc": "One row per product on an order.",
+    "cols": [
+     [
+      "order_id",
+      "→ orders.order_id"
+     ],
+     [
+      "line_no",
+      "line number within the order"
+     ],
+     [
+      "sku",
+      "→ products.sku"
+     ],
+     [
+      "qty",
+      "units ordered"
+     ],
+     [
+      "unit_price",
+      "price actually charged per unit"
+     ]
+    ]
+   },
+   {
+    "name": "products",
+    "desc": "Product master.",
+    "cols": [
+     [
+      "sku",
+      "text, primary key"
+     ],
+     [
+      "product_name",
+      "text"
+     ],
+     [
+      "category",
+      "'Blood Pressure', 'Respiratory' or 'Thermometer'"
+     ],
+     [
+      "unit_price",
+      "list price"
+     ]
+    ]
+   }
+  ],
+  "qs": [
+   {
+    "id": "1.1",
+    "level": "Easy",
+    "concept": "GROUP BY, COUNT",
+    "title": "Orders by status",
+    "q": "Write a query that returns the number of orders in each `status` from {{orders}}. Return `status` and `order_count`.",
+    "hint": "GROUP BY status, COUNT(*).",
+    "answer": "SELECT status, COUNT(*) AS order_count\nFROM orders\nGROUP BY status;"
+   },
+   {
+    "id": "1.2",
+    "level": "Easy",
+    "concept": "WHERE, ORDER BY",
+    "title": "Premium blood pressure products",
+    "q": "From {{products}}, list products whose `category` is 'Blood Pressure' and whose `unit_price` is above 50. Return `sku`, `product_name`, `unit_price`, highest price first.",
+    "hint": "Two conditions with AND; ORDER BY ... DESC.",
+    "answer": "SELECT sku, product_name, unit_price\nFROM products\nWHERE category = 'Blood Pressure'\n  AND unit_price > 50\nORDER BY unit_price DESC;",
+    "ordered": true
+   },
+   {
+    "id": "1.3",
+    "level": "Easy",
+    "concept": "LEFT JOIN + IS NULL",
+    "title": "Customers with no orders",
+    "q": "Find customers in {{customers}} who have never placed an order in {{orders}}. Return `customer_id` and `customer_name`.",
+    "hint": "LEFT JOIN orders and keep rows where the orders side is NULL. NOT EXISTS works too.",
+    "answer": "SELECT c.customer_id, c.customer_name\nFROM customers c\nLEFT JOIN orders o ON o.customer_id = c.customer_id\nWHERE o.order_id IS NULL;"
+   },
+   {
+    "id": "1.4",
+    "level": "Medium",
+    "concept": "Multi-table JOIN + SUM",
+    "title": "Revenue by customer",
+    "q": "Calculate revenue per customer for orders with `status` = 'Shipped'. Revenue = SUM(`qty` × `unit_price`) from {{order_lines}}. Return `customer_name` and `revenue`, highest first.",
+    "hint": "customers → orders → order_lines. Filter status in WHERE before grouping.",
+    "answer": "SELECT c.customer_name,\n       SUM(ol.qty * ol.unit_price) AS revenue\nFROM customers c\nJOIN orders o       ON o.customer_id = c.customer_id\nJOIN order_lines ol ON ol.order_id  = o.order_id\nWHERE o.status = 'Shipped'\nGROUP BY c.customer_name\nORDER BY revenue DESC;",
+    "ordered": true
+   },
+   {
+    "id": "1.5",
+    "level": "Medium",
+    "concept": "CTE + subquery vs average",
+    "title": "Orders above average value",
+    "q": "An order's value is the sum of its lines in {{order_lines}}. Find orders whose value is above the average order value (all statuses). Return `order_id` and `order_value`.",
+    "hint": "CTE that totals each order, then WHERE order_value > (SELECT AVG(order_value) FROM that CTE).",
+    "answer": "WITH order_totals AS (\n  SELECT order_id, SUM(qty * unit_price) AS order_value\n  FROM order_lines\n  GROUP BY order_id\n)\nSELECT order_id, order_value\nFROM order_totals\nWHERE order_value > (SELECT AVG(order_value) FROM order_totals);"
+   },
+   {
+    "id": "1.6",
+    "level": "Medium",
+    "concept": "Pivot with CASE WHEN",
+    "title": "Monthly revenue by country (pivot)",
+    "q": "Build a report of Shipped revenue with one row per month and one column per country. Return `month` ('YYYY-MM'), `singapore`, `malaysia`, `vietnam`, oldest month first. Months with no sales for a country show 0.",
+    "hint": "Conditional aggregation: SUM(CASE WHEN c.country = 'Singapore' THEN ol.qty * ol.unit_price ELSE 0 END). SQLite month: strftime('%Y-%m', order_date).",
+    "answer": "SELECT strftime('%Y-%m', o.order_date) AS month,\n       SUM(CASE WHEN c.country = 'Singapore' THEN ol.qty * ol.unit_price ELSE 0 END) AS singapore,\n       SUM(CASE WHEN c.country = 'Malaysia'  THEN ol.qty * ol.unit_price ELSE 0 END) AS malaysia,\n       SUM(CASE WHEN c.country = 'Vietnam'   THEN ol.qty * ol.unit_price ELSE 0 END) AS vietnam\nFROM orders o\nJOIN customers c    ON c.customer_id = o.customer_id\nJOIN order_lines ol ON ol.order_id  = o.order_id\nWHERE o.status = 'Shipped'\nGROUP BY strftime('%Y-%m', o.order_date)\nORDER BY month;",
+    "ordered": true,
+    "ss": "Month label in SQL Server: FORMAT(o.order_date, 'yyyy-MM'). SQL Server also has a PIVOT operator, but CASE WHEN works everywhere and is what most interviewers expect."
+   },
+   {
+    "id": "1.7",
+    "level": "Medium",
+    "concept": "Window: running total",
+    "title": "Cumulative revenue",
+    "q": "Show Shipped revenue per month and a running (cumulative) total. Return `month`, `revenue`, `running_total`, oldest first.",
+    "hint": "Monthly totals in a CTE, then SUM(revenue) OVER (ORDER BY month).",
+    "answer": "WITH monthly AS (\n  SELECT strftime('%Y-%m', o.order_date) AS month,\n         SUM(ol.qty * ol.unit_price)       AS revenue\n  FROM orders o\n  JOIN order_lines ol ON ol.order_id = o.order_id\n  WHERE o.status = 'Shipped'\n  GROUP BY strftime('%Y-%m', o.order_date)\n)\nSELECT month, revenue,\n       SUM(revenue) OVER (ORDER BY month) AS running_total\nFROM monthly\nORDER BY month;",
+    "ordered": true,
+    "ss": "Month label in SQL Server: FORMAT(o.order_date, 'yyyy-MM')."
+   },
+   {
+    "id": "1.8",
+    "level": "Hard",
+    "concept": "Window: LAG",
+    "title": "Month-over-month growth",
+    "q": "For Shipped revenue per month, show the previous month's revenue and the percentage change. Return `month`, `revenue`, `prev_revenue`, `pct_change` (rounded to 1 decimal). The first month has NULL for both.",
+    "hint": "LAG(revenue) OVER (ORDER BY month). Use 100.0 to avoid integer division.",
+    "answer": "WITH monthly AS (\n  SELECT strftime('%Y-%m', o.order_date) AS month,\n         SUM(ol.qty * ol.unit_price)       AS revenue\n  FROM orders o\n  JOIN order_lines ol ON ol.order_id = o.order_id\n  WHERE o.status = 'Shipped'\n  GROUP BY strftime('%Y-%m', o.order_date)\n)\nSELECT month, revenue,\n       LAG(revenue) OVER (ORDER BY month) AS prev_revenue,\n       ROUND(100.0 * (revenue - LAG(revenue) OVER (ORDER BY month))\n             / LAG(revenue) OVER (ORDER BY month), 1) AS pct_change\nFROM monthly\nORDER BY month;",
+    "ordered": true
+   },
+   {
+    "id": "1.9",
+    "level": "Hard",
+    "concept": "Window: ROW_NUMBER, top N per group",
+    "title": "Top 2 products per category",
+    "q": "Using non-cancelled orders, find the 2 highest-revenue products in each `category`. Return `category`, `sku`, `revenue`, `rn`.",
+    "hint": "CTE with revenue per (category, sku); then ROW_NUMBER() OVER (PARTITION BY category ORDER BY revenue DESC); keep rn <= 2 in the outer query.",
+    "answer": "WITH prod_rev AS (\n  SELECT p.category, p.sku,\n         SUM(ol.qty * ol.unit_price) AS revenue\n  FROM order_lines ol\n  JOIN orders o   ON o.order_id = ol.order_id\n  JOIN products p ON p.sku = ol.sku\n  WHERE o.status <> 'Cancelled'\n  GROUP BY p.category, p.sku\n), ranked AS (\n  SELECT category, sku, revenue,\n         ROW_NUMBER() OVER (PARTITION BY category ORDER BY revenue DESC) AS rn\n  FROM prod_rev\n)\nSELECT category, sku, revenue, rn\nFROM ranked\nWHERE rn <= 2;"
+   },
+   {
+    "id": "1.10",
+    "level": "Hard",
+    "concept": "Window: SUM OVER PARTITION",
+    "title": "Customer share of country",
+    "q": "For non-cancelled orders, show each customer's revenue and its percentage of their country's total revenue. Return `country`, `customer_name`, `revenue`, `pct_of_country` (1 decimal).",
+    "hint": "Revenue per customer in a CTE; SUM(revenue) OVER (PARTITION BY country) puts the country total on every row.",
+    "answer": "WITH cust_rev AS (\n  SELECT c.country, c.customer_name,\n         SUM(ol.qty * ol.unit_price) AS revenue\n  FROM customers c\n  JOIN orders o       ON o.customer_id = c.customer_id\n  JOIN order_lines ol ON ol.order_id  = o.order_id\n  WHERE o.status <> 'Cancelled'\n  GROUP BY c.country, c.customer_name\n)\nSELECT country, customer_name, revenue,\n       ROUND(100.0 * revenue / SUM(revenue) OVER (PARTITION BY country), 1) AS pct_of_country\nFROM cust_rev;"
+   },
+   {
+    "id": "1.11",
+    "level": "Hard",
+    "concept": "HAVING COUNT(DISTINCT) = subquery",
+    "title": "Customers buying every category",
+    "q": "Find customers who have bought at least one product from every `category` in {{products}} (non-cancelled orders). Return `customer_id` and `categories_bought`.",
+    "hint": "COUNT(DISTINCT p.category) per customer, compared with (SELECT COUNT(DISTINCT category) FROM products).",
+    "answer": "SELECT o.customer_id, COUNT(DISTINCT p.category) AS categories_bought\nFROM orders o\nJOIN order_lines ol ON ol.order_id = o.order_id\nJOIN products p     ON p.sku = ol.sku\nWHERE o.status <> 'Cancelled'\nGROUP BY o.customer_id\nHAVING COUNT(DISTINCT p.category) = (SELECT COUNT(DISTINCT category) FROM products);"
+   }
+  ]
+ },
+ {
+  "id": "2",
+  "title": "Inventory & replenishment",
+  "story": "The supply chain manager wants to know where stock is too low, how many months of demand current stock can cover, and whether the order data is clean. Stock is held in three warehouses; demand comes from order lines.",
+  "tables": [
+   {
+    "name": "inventory",
+    "desc": "One row per SKU per warehouse (snapshot at 30 Jun 2026).",
+    "cols": [
+     [
+      "sku",
+      "→ products.sku"
+     ],
+     [
+      "warehouse",
+      "'SG-Tuas', 'MY-Shah Alam' or 'VN-HCM'"
+     ],
+     [
+      "on_hand",
+      "units in stock"
+     ],
+     [
+      "safety_stock",
+      "minimum units the warehouse should keep"
+     ]
+    ]
+   },
+   {
+    "name": "products",
+    "desc": "Product master.",
+    "cols": [
+     [
+      "sku",
+      "text, primary key, e.g. 'BP-100'"
+     ],
+     [
+      "product_name",
+      "text"
+     ],
+     [
+      "category",
+      "text"
+     ],
+     [
+      "unit_price",
+      "list price"
+     ]
+    ]
+   },
+   {
+    "name": "order_lines",
+    "desc": "One row per product on an order.",
+    "cols": [
+     [
+      "order_id",
+      "→ orders.order_id"
+     ],
+     [
+      "line_no",
+      "line number"
+     ],
+     [
+      "sku",
+      "→ products.sku"
+     ],
+     [
+      "qty",
+      "units ordered"
+     ],
+     [
+      "unit_price",
+      "price charged"
+     ]
+    ]
+   },
+   {
+    "name": "orders",
+    "desc": "Order header.",
+    "cols": [
+     [
+      "order_id",
+      "primary key"
+     ],
+     [
+      "customer_id",
+      "→ customers"
+     ],
+     [
+      "order_date",
+      "'YYYY-MM-DD'"
+     ],
+     [
+      "status",
+      "'Shipped', 'Pending' or 'Cancelled'"
+     ]
+    ]
+   }
+  ],
+  "qs": [
+   {
+    "id": "2.1",
+    "level": "Easy",
+    "concept": "Calculated column + WHERE",
+    "title": "Below safety stock",
+    "q": "From {{inventory}}, find every SKU-warehouse where `on_hand` is below `safety_stock`. Return `sku`, `warehouse`, `on_hand`, `safety_stock` and `shortfall` (= safety_stock − on_hand), largest shortfall first.",
+    "hint": "No GROUP BY needed.",
+    "answer": "SELECT sku, warehouse, on_hand, safety_stock,\n       safety_stock - on_hand AS shortfall\nFROM inventory\nWHERE on_hand < safety_stock\nORDER BY shortfall DESC;",
+    "ordered": true
+   },
+   {
+    "id": "2.2",
+    "level": "Easy",
+    "concept": "String functions",
+    "title": "Stock by product family",
+    "q": "The letters before the hyphen in `sku` are the product family ('BP-100' → 'BP'). Return each `family` and its `total_on_hand` across all warehouses in {{inventory}}, largest first.",
+    "hint": "SQLite: SUBSTR(sku, 1, INSTR(sku, '-') - 1).",
+    "answer": "SELECT SUBSTR(sku, 1, INSTR(sku, '-') - 1) AS family,\n       SUM(on_hand) AS total_on_hand\nFROM inventory\nGROUP BY SUBSTR(sku, 1, INSTR(sku, '-') - 1)\nORDER BY total_on_hand DESC;",
+    "ordered": true,
+    "ss": "SQL Server: LEFT(sku, CHARINDEX('-', sku) - 1). MySQL: SUBSTRING_INDEX(sku, '-', 1)."
+   },
+   {
+    "id": "2.3",
+    "level": "Easy",
+    "concept": "GROUP BY + HAVING (duplicates)",
+    "title": "Duplicate order lines",
+    "q": "Data quality check: in {{order_lines}}, the same `sku` should appear only once per `order_id`. Find violations. Return `order_id`, `sku`, `line_count`.",
+    "hint": "GROUP BY the columns that should be unique together; HAVING COUNT(*) > 1.",
+    "answer": "SELECT order_id, sku, COUNT(*) AS line_count\nFROM order_lines\nGROUP BY order_id, sku\nHAVING COUNT(*) > 1;"
+   },
+   {
+    "id": "2.4",
+    "level": "Medium",
+    "concept": "JOIN + WHERE vs HAVING",
+    "title": "Fast movers",
+    "q": "Which SKUs sold more than 150 units in total on non-cancelled orders? Return `sku` and `total_qty`.",
+    "hint": "WHERE filters rows (status) before grouping; HAVING filters the totals after.",
+    "answer": "SELECT ol.sku, SUM(ol.qty) AS total_qty\nFROM order_lines ol\nJOIN orders o ON o.order_id = ol.order_id\nWHERE o.status <> 'Cancelled'\nGROUP BY ol.sku\nHAVING SUM(ol.qty) > 150;"
+   },
+   {
+    "id": "2.5",
+    "level": "Hard",
+    "concept": "Window: rank + share within group",
+    "title": "Main warehouse per SKU",
+    "q": "For each `sku`, find the warehouse holding the most stock and what share of that SKU's total stock it holds. Return `sku`, `warehouse`, `on_hand`, `pct_of_sku` (1 decimal).",
+    "hint": "In one CTE: ROW_NUMBER() OVER (PARTITION BY sku ORDER BY on_hand DESC) and SUM(on_hand) OVER (PARTITION BY sku). Keep rn = 1.",
+    "answer": "WITH w AS (\n  SELECT sku, warehouse, on_hand,\n         ROW_NUMBER() OVER (PARTITION BY sku ORDER BY on_hand DESC) AS rn,\n         SUM(on_hand) OVER (PARTITION BY sku) AS sku_total\n  FROM inventory\n)\nSELECT sku, warehouse, on_hand,\n       ROUND(100.0 * on_hand / sku_total, 1) AS pct_of_sku\nFROM w\nWHERE rn = 1;"
+   },
+   {
+    "id": "2.6",
+    "level": "Hard",
+    "concept": "Two CTEs, aggregate before join",
+    "title": "Months of stock cover",
+    "q": "Months of cover = total `on_hand` across warehouses ÷ average monthly units sold. Use non-cancelled orders over 6 months (Jan–Jun). Return `sku`, `total_on_hand`, `avg_monthly_qty` (1 dp), `months_cover` (1 dp), lowest cover first.",
+    "hint": "Aggregate inventory and sales in separate CTEs, then join on sku. Joining the raw tables first would multiply the numbers.",
+    "answer": "WITH stock AS (\n  SELECT sku, SUM(on_hand) AS total_on_hand\n  FROM inventory\n  GROUP BY sku\n), sales AS (\n  SELECT ol.sku, SUM(ol.qty) / 6.0 AS avg_monthly_qty\n  FROM order_lines ol\n  JOIN orders o ON o.order_id = ol.order_id\n  WHERE o.status <> 'Cancelled'\n  GROUP BY ol.sku\n)\nSELECT st.sku, st.total_on_hand,\n       ROUND(sa.avg_monthly_qty, 1) AS avg_monthly_qty,\n       ROUND(st.total_on_hand / sa.avg_monthly_qty, 1) AS months_cover\nFROM stock st\nJOIN sales sa ON sa.sku = st.sku\nORDER BY months_cover;",
+    "ordered": true
+   }
+  ]
+ },
+ {
+  "id": "3",
+  "title": "Customer behaviour & delivery",
+  "story": "The operations lead wants to monitor delivery performance by carrier, chase open orders, and understand how often customers re-order. Only shipped orders have a shipment record.",
+  "tables": [
+   {
+    "name": "customers",
+    "desc": "One row per customer.",
+    "cols": [
+     [
+      "customer_id",
+      "primary key"
+     ],
+     [
+      "customer_name",
+      "text"
+     ],
+     [
+      "country",
+      "text"
+     ],
+     [
+      "channel",
+      "text"
+     ]
+    ]
+   },
+   {
+    "name": "orders",
+    "desc": "Order header.",
+    "cols": [
+     [
+      "order_id",
+      "primary key"
+     ],
+     [
+      "customer_id",
+      "→ customers.customer_id"
+     ],
+     [
+      "order_date",
+      "'YYYY-MM-DD'"
+     ],
+     [
+      "status",
+      "'Shipped', 'Pending' or 'Cancelled'"
+     ]
+    ]
+   },
+   {
+    "name": "shipments",
+    "desc": "One row per shipped order.",
+    "cols": [
+     [
+      "shipment_id",
+      "primary key"
+     ],
+     [
+      "order_id",
+      "→ orders.order_id"
+     ],
+     [
+      "carrier",
+      "'DHL', 'Ninja Van' or 'J&T'"
+     ],
+     [
+      "ship_date",
+      "'YYYY-MM-DD'"
+     ],
+     [
+      "delivered_date",
+      "'YYYY-MM-DD'"
+     ]
+    ]
+   },
+   {
+    "name": "order_lines",
+    "desc": "Used only for order value.",
+    "cols": [
+     [
+      "order_id",
+      "→ orders"
+     ],
+     [
+      "sku",
+      "product"
+     ],
+     [
+      "qty",
+      "units"
+     ],
+     [
+      "unit_price",
+      "price charged"
+     ]
+    ]
+   }
+  ],
+  "qs": [
+   {
+    "id": "3.1",
+    "level": "Easy",
+    "concept": "Date difference + AVG",
+    "title": "Carrier lead time",
+    "q": "From {{shipments}}, return each `carrier`, its number of `shipments`, and `avg_lead_days` = average of (`delivered_date` − `ship_date`) in days, 1 decimal.",
+    "hint": "SQLite: julianday(delivered_date) - julianday(ship_date).",
+    "answer": "SELECT carrier,\n       COUNT(*) AS shipments,\n       ROUND(AVG(julianday(delivered_date) - julianday(ship_date)), 1) AS avg_lead_days\nFROM shipments\nGROUP BY carrier;",
+    "ss": "SQL Server: DATEDIFF(day, ship_date, delivered_date). Note DATEDIFF returns an integer, so AVG of it is integer too — use AVG(1.0 * DATEDIFF(...))."
+   },
+   {
+    "id": "3.2",
+    "level": "Medium",
+    "concept": "Conditional aggregation",
+    "title": "On-time rate",
+    "q": "For each `carrier`, what percentage of shipments were delivered within 3 days of `ship_date`? Return `carrier` and `pct_within_3d` (1 decimal).",
+    "hint": "AVG(CASE WHEN lead <= 3 THEN 1 ELSE 0 END) × 100.",
+    "answer": "SELECT carrier,\n       ROUND(100.0 * AVG(CASE WHEN julianday(delivered_date) - julianday(ship_date) <= 3\n                              THEN 1 ELSE 0 END), 1) AS pct_within_3d\nFROM shipments\nGROUP BY carrier;"
+   },
+   {
+    "id": "3.3",
+    "level": "Medium",
+    "concept": "Window: ROW_NUMBER, latest per group",
+    "title": "Each customer's latest order",
+    "q": "From {{orders}}, return each customer's most recent order: `customer_id`, `order_id`, `order_date`, `status`.",
+    "hint": "ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY order_date DESC), keep rn = 1.",
+    "answer": "WITH ranked AS (\n  SELECT customer_id, order_id, order_date, status,\n         ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY order_date DESC) AS rn\n  FROM orders\n)\nSELECT customer_id, order_id, order_date, status\nFROM ranked\nWHERE rn = 1;"
+   },
+   {
+    "id": "3.4",
+    "level": "Medium",
+    "concept": "JOIN + GROUP BY + date arithmetic",
+    "title": "Open order ageing",
+    "q": "As of '2026-06-30', list Pending orders with their age in days and value. Return `order_id`, `customer_name`, `order_date`, `age_days`, `order_value`, oldest first.",
+    "hint": "Join orders, customers, order_lines; group by the order. Age = julianday('2026-06-30') - julianday(order_date).",
+    "answer": "SELECT o.order_id, c.customer_name, o.order_date,\n       julianday('2026-06-30') - julianday(o.order_date) AS age_days,\n       SUM(ol.qty * ol.unit_price) AS order_value\nFROM orders o\nJOIN customers c    ON c.customer_id = o.customer_id\nJOIN order_lines ol ON ol.order_id  = o.order_id\nWHERE o.status = 'Pending'\nGROUP BY o.order_id, c.customer_name, o.order_date\nORDER BY o.order_date;",
+    "ordered": true,
+    "ss": "SQL Server: DATEDIFF(day, o.order_date, '2026-06-30')."
+   },
+   {
+    "id": "3.5",
+    "level": "Medium",
+    "concept": "UNION ALL",
+    "title": "One exception list",
+    "q": "Build a single exception list combining two checks: (a) Pending orders older than 60 days as of '2026-06-30', labelled 'Aged pending'; (b) shipments that took more than 5 days from `ship_date` to `delivered_date`, labelled 'Late delivery'. Return `exception_type` and `order_id`.",
+    "hint": "Two SELECTs with the same columns, joined by UNION ALL. UNION (without ALL) also removes duplicates.",
+    "answer": "SELECT 'Aged pending' AS exception_type, order_id\nFROM orders\nWHERE status = 'Pending'\n  AND julianday('2026-06-30') - julianday(order_date) > 60\nUNION ALL\nSELECT 'Late delivery', order_id\nFROM shipments\nWHERE julianday(delivered_date) - julianday(ship_date) > 5;"
+   },
+   {
+    "id": "3.6",
+    "level": "Hard",
+    "concept": "Self join",
+    "title": "Re-orders within 7 days",
+    "q": "Find pairs of orders from the same customer placed within 7 days of each other (any status). Return `customer_id`, `first_order`, `second_order`, `days_apart`. List each pair once, with the earlier order first.",
+    "hint": "Join orders to itself: o1.customer_id = o2.customer_id AND o1.order_date < o2.order_date, then filter the date gap.",
+    "answer": "SELECT o1.customer_id,\n       o1.order_id AS first_order,\n       o2.order_id AS second_order,\n       julianday(o2.order_date) - julianday(o1.order_date) AS days_apart\nFROM orders o1\nJOIN orders o2\n  ON o2.customer_id = o1.customer_id\n AND o2.order_date  > o1.order_date\nWHERE julianday(o2.order_date) - julianday(o1.order_date) <= 7;"
+   },
+   {
+    "id": "3.7",
+    "level": "Hard",
+    "concept": "Window: LAG within partition",
+    "title": "Average re-order gap",
+    "q": "For each customer with 2 or more orders, calculate the average number of days between consecutive orders. Return `customer_id` and `avg_gap_days` (1 decimal).",
+    "hint": "Inner: gap = order_date − LAG(order_date) OVER (PARTITION BY customer_id ORDER BY order_date). Outer: AVG(gap), ignoring NULLs.",
+    "answer": "WITH gaps AS (\n  SELECT customer_id,\n         julianday(order_date)\n         - julianday(LAG(order_date) OVER (PARTITION BY customer_id ORDER BY order_date)) AS gap\n  FROM orders\n)\nSELECT customer_id, ROUND(AVG(gap), 1) AS avg_gap_days\nFROM gaps\nWHERE gap IS NOT NULL\nGROUP BY customer_id;"
+   },
+   {
+    "id": "3.8",
+    "level": "Hard",
+    "concept": "ROW_NUMBER vs RANK vs DENSE_RANK",
+    "title": "Rank customers by orders",
+    "q": "Rank customers by number of orders, most first. Return `customer_id`, `order_count`, `rn` (ROW_NUMBER, ties broken by customer_id), `rnk` (RANK), `drnk` (DENSE_RANK). Notice how ties are handled.",
+    "hint": "Aggregate with GROUP BY, then three window functions over ORDER BY COUNT(*) DESC.",
+    "answer": "SELECT customer_id,\n       COUNT(*) AS order_count,\n       ROW_NUMBER() OVER (ORDER BY COUNT(*) DESC, customer_id) AS rn,\n       RANK()       OVER (ORDER BY COUNT(*) DESC) AS rnk,\n       DENSE_RANK() OVER (ORDER BY COUNT(*) DESC) AS drnk\nFROM orders\nGROUP BY customer_id;"
+   },
+   {
+    "id": "3.9",
+    "level": "Hard",
+    "concept": "Recursive CTE (fill missing months)",
+    "title": "Monthly orders incl. zero months",
+    "q": "For customer 'Watsons SG', show the number of orders in every month from 2026-01 to 2026-06, including months with 0 orders. Return `month` ('YYYY-MM') and `order_count`, oldest first.",
+    "hint": "WITH RECURSIVE builds a list of months; LEFT JOIN the customer's orders onto it and COUNT(o.order_id) so empty months give 0.",
+    "answer": "WITH RECURSIVE months(m) AS (\n  SELECT '2026-01-01'\n  UNION ALL\n  SELECT date(m, '+1 month') FROM months WHERE m < '2026-06-01'\n)\nSELECT strftime('%Y-%m', months.m) AS month,\n       COUNT(o.order_id) AS order_count\nFROM months\nLEFT JOIN customers c ON c.customer_name = 'Watsons SG'\nLEFT JOIN orders o\n  ON o.customer_id = c.customer_id\n AND strftime('%Y-%m', o.order_date) = strftime('%Y-%m', months.m)\nGROUP BY months.m\nORDER BY months.m;",
+    "ordered": true,
+    "ss": "SQL Server writes WITH months AS (...) — no RECURSIVE keyword — and uses DATEADD(month, 1, m). Add OPTION (MAXRECURSION 0) if the list is longer than 100 rows."
+   }
+  ]
+ }
+]

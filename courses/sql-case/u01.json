@@ -1,0 +1,280 @@
+{
+ "id": "u01",
+ "title": "SQL 速查（上）：查询骨架、筛选、排序与汇总",
+ "en": "SQL Refresher I: Query Shape, Filtering, Sorting & Aggregates",
+ "minutes": 35,
+ "objectives": [
+  "按固定顺序写出一条查询：**SELECT → FROM → WHERE → GROUP BY → HAVING → ORDER BY (query clauses)**，并知道数据库实际的**执行顺序 (logical processing order)**",
+  "用 WHERE 的比较、IN、BETWEEN、LIKE、**IS NULL** 筛选行，分清「放在 WHERE 里过滤」和「放在 SELECT 里变成一列」",
+  "用 **聚合函数 (aggregate functions)** 和 **GROUP BY** 做汇总，记住「SELECT 里的列要么在 GROUP BY 里，要么在聚合函数里」",
+  "知道空格、换行、缩进对 SQL 没有影响，会写 `--` 和 `/* */` 两种注释"
+ ],
+ "blocks": [
+  {
+   "type": "text",
+   "md": "### 一条查询的骨架\n\n> **标准定义 · 查询语句 (SELECT statement)**\n>\n> 一条查询由若干子句组成，**书写顺序固定**：SELECT（要哪些列）→ FROM（哪张表）→ WHERE（筛选行）→ GROUP BY（分组）→ HAVING（筛选分组）→ ORDER BY（排序）→ LIMIT（取前几行）。不需要的子句可以省略，但顺序不能乱。\n>\n> *English: A query lists its clauses in a fixed order — SELECT, FROM, WHERE, GROUP BY, HAVING, ORDER BY, LIMIT. Only SELECT and FROM are required.*\n\n**白话版：「像填一张固定格式的表单：先说要看什么，再说从哪拿、怎么筛、怎么分组、怎么排。」**\n\n数据库**执行**的顺序和书写顺序不一样：**FROM → WHERE → GROUP BY → HAVING → SELECT → ORDER BY → LIMIT**。这解释了两个常见报错：\n\n- WHERE 里不能用 SELECT 里起的别名：执行 WHERE 时，SELECT 还没执行，别名还不存在\n- 对汇总值（SUM、COUNT 的结果）筛选不能写在 WHERE，要写在 HAVING\n\n文字值用**单引号** `'Shipped'`；关键词大小写不敏感，大写只是习惯；一条语句用分号 `;` 结束。\n\n下面每个虚线框都是可以运行的例子：已经填好，进页面会自动跑一次。可以直接改了再点「▶ 运行」，改乱了点「恢复示例」。"
+  },
+  {
+   "type": "sql-lab",
+   "db": "db.sql",
+   "items": [
+    {
+     "id": "r1",
+     "title": "Query skeleton",
+     "zh": "查询骨架",
+     "example": "SELECT order_id, order_date, status\nFROM orders\nWHERE status = 'Pending'\nORDER BY order_date\nLIMIT 5;"
+    }
+   ]
+  },
+  {
+   "type": "text",
+   "md": "### SELECT 和 FROM：要哪些列、从哪张表\n\n- `SELECT *` 是所有列，适合先看一眼数据长什么样；交答案时写清楚要哪几列\n- **别名 (alias)**：`qty * unit_price AS line_value`，给计算出来的列起名字。没起别名时，数据库会把整个表达式当列名\n- 可以在 SELECT 里直接做加减乘除\n- `DISTINCT` 去掉重复的行：`SELECT DISTINCT country FROM customers`\n\n**整数除法的坑**：两个整数相除结果还是整数，`7 / 2` 得 3，不是 3.5（SQL Server、SQLite 都是这样；MySQL 例外，会得 3.5）。算百分比时写 `100.0 * a / b`，让其中一边变成小数。"
+  },
+  {
+   "type": "sql-lab",
+   "db": "db.sql",
+   "items": [
+    {
+     "id": "r2",
+     "title": "Calculated column + alias",
+     "zh": "计算列和别名",
+     "example": "SELECT order_id, sku, qty, unit_price,\n       qty * unit_price AS line_value,\n       7 / 2   AS int_division,\n       7.0 / 2 AS decimal_division\nFROM order_lines\nLIMIT 5;"
+    }
+   ]
+  },
+  {
+   "type": "text",
+   "md": "### WHERE：筛选行\n\n```text\n=  <>  >  >=  <  <=          比较（<> 是「不等于」，也可以写 !=）\nAND  OR  NOT                 组合条件；AND 和 OR 混用时加括号\nIN ('SG-Tuas', 'VN-HCM')     在列表里\nBETWEEN 50 AND 100           在范围内（两端都包含）\nLIKE 'BP%'                   模糊匹配：% 代表任意多个字符，_ 代表一个字符\nIS NULL / IS NOT NULL        是否为空；不能写 = NULL\n```\n\n存成 'YYYY-MM-DD' 格式的日期，按文字比较也是对的：`order_date >= '2026-03-01'`。"
+  },
+  {
+   "type": "sql-lab",
+   "db": "db.sql",
+   "items": [
+    {
+     "id": "r3",
+     "title": "WHERE with IN and comparison",
+     "zh": "WHERE 筛选",
+     "example": "SELECT sku, warehouse, on_hand, safety_stock\nFROM inventory\nWHERE warehouse IN ('SG-Tuas', 'MY-Shah Alam')\n  AND on_hand < safety_stock;"
+    }
+   ]
+  },
+  {
+   "type": "text",
+   "md": "### IS NULL 放在哪里：WHERE 还是 SELECT\n\n> **标准定义 · 空值 (NULL)**\n>\n> NULL 表示「未知 / 没有值」，不等于 0，也不等于空字符串。和 NULL 做任何比较（包括 `= NULL`）结果都不是「真」，所以判断空值只能用 `IS NULL` / `IS NOT NULL`。\n>\n> *English: NULL means unknown. Comparisons with NULL are never true, so test it with IS NULL.*\n\n**白话版：「NULL 是一个问号，问号等不等于问号，谁也说不准。」**\n\n`IS NULL` 是一个**判断**，结果是真或假：\n\n- 放在 **WHERE** 里：只留下判断为真的行。这是最常用的写法\n- 放在 **SELECT** 里：变成新的一列，每行显示判断结果。SQLite / MySQL 用 1 表示真、0 表示假。所以 `SELECT on_hand IS NULL` 显示 0 的意思是「on_hand **不是**空的」，不是「on_hand 等于 0」\n- **SQL Server 不允许把判断直接放进 SELECT**，会报错。要写成 `CASE WHEN on_hand IS NULL THEN 1 ELSE 0 END`\n\n下面的例子把两种写法放在一起对比。"
+  },
+  {
+   "type": "sql-lab",
+   "db": "db.sql",
+   "items": [
+    {
+     "id": "r4",
+     "title": "IS NULL as a column vs CASE WHEN",
+     "zh": "IS NULL 当成一列",
+     "example": "SELECT sku, warehouse, on_hand,\n       on_hand IS NULL AS is_null_sqlite,\n       CASE WHEN on_hand IS NULL THEN 1 ELSE 0 END AS is_null_any_db\nFROM inventory\nLIMIT 5;"
+    }
+   ]
+  },
+  {
+   "type": "text",
+   "md": "### ORDER BY 和 LIMIT\n\n- `ORDER BY col` 默认从小到大，加 `DESC` 从大到小；多列排序用逗号：`ORDER BY country, revenue DESC`\n- `LIMIT 5` 取前 5 行（SQLite、MySQL、PostgreSQL）。**SQL Server 写 `SELECT TOP 5 …`**\n- 不写 ORDER BY，结果的顺序**没有保证**，同一条查询两次跑出来的顺序都可能不一样"
+  },
+  {
+   "type": "sql-lab",
+   "db": "db.sql",
+   "items": [
+    {
+     "id": "r5",
+     "title": "Top 3 most expensive products",
+     "zh": "最贵的 3 个产品",
+     "example": "SELECT sku, product_name, unit_price\nFROM products\nORDER BY unit_price DESC\nLIMIT 3;"
+    }
+   ]
+  },
+  {
+   "type": "text",
+   "md": "### 格式和注释\n\nSQL **不看空格、换行和缩进**（这点和 Python 完全不同），只认关键词和它们的顺序。整条查询写成一行，结果也一样。例外有三个：\n\n- **引号里的空格算数**：`'Out of stock'` 和 `'Out  of stock'` 是两个不同的值\n- 关键词之间至少要隔一个空格：`CASEWHEN` 会报错\n- `--` 注释一直到**这一行结尾**，后面再写一个 `--` 也还是注释；换行后才恢复读代码。想在一行中间插注释，用 `/* … */`，它到 `*/` 就结束，也可以跨多行\n\n考试时还是分行、缩进来写：每个大关键词各起一行，CASE 的每个 WHEN 各占一行，面试官好读，自己也好查漏掉的逗号和 END。"
+  },
+  {
+   "type": "sql-lab",
+   "db": "db.sql",
+   "items": [
+    {
+     "id": "r6",
+     "title": "Comments and formatting",
+     "zh": "两种注释",
+     "example": "-- 这一整行是注释\nSELECT sku, /* 行中间的注释 */ on_hand\nFROM inventory   -- 从这里到行尾都是注释 -- 这里也是\nWHERE on_hand > 150;"
+    }
+   ]
+  },
+  {
+   "type": "text",
+   "md": "### 聚合函数\n\n> **标准定义 · 聚合函数 (aggregate function)**\n>\n> 把多行数据算成一个值的函数：`COUNT`（计数）、`SUM`（求和）、`AVG`（平均）、`MIN`、`MAX`。聚合函数会**跳过 NULL**（`COUNT(*)` 除外，它数的是行数）。\n>\n> *English: An aggregate function collapses many rows into one value; all except COUNT(\\*) ignore NULLs.*\n\n**白话版：「一列数字丢进去，出来一个数。」**\n\n- `COUNT(*)`：有多少行\n- `COUNT(col)`：这一列不是 NULL 的有多少行\n- `COUNT(DISTINCT col)`：这一列有多少个不同的值\n\n没有 GROUP BY 时，整张表算成一行。"
+  },
+  {
+   "type": "sql-lab",
+   "db": "db.sql",
+   "items": [
+    {
+     "id": "r7",
+     "title": "Aggregates over the whole table",
+     "zh": "整张表汇总",
+     "example": "SELECT COUNT(*)            AS lines,\n       COUNT(DISTINCT sku) AS skus,\n       SUM(qty)            AS units,\n       AVG(unit_price)     AS avg_price\nFROM order_lines;"
+    }
+   ]
+  },
+  {
+   "type": "text",
+   "md": "### GROUP BY：分组汇总\n\n> **标准定义 · 分组 (GROUP BY)**\n>\n> 按一列或几列的值把行分组，**每组输出一行**，聚合函数在每组里分别计算。SELECT 里的每一列，要么出现在 GROUP BY 里，要么包在聚合函数里。\n>\n> *English: GROUP BY returns one row per group; every selected column must be grouped or aggregated.*\n\n**白话版：「Excel 的数据透视表：行标签就是 GROUP BY 的列，值就是聚合函数。」**\n\n错误示例：`SELECT status, order_date, COUNT(*) FROM orders GROUP BY status`。一个 status 有很多张订单、很多个日期，数据库不知道该显示哪个 order_date。SQL Server 会直接报错；SQLite 不报错，但会随便挑一个，这更危险。"
+  },
+  {
+   "type": "sql-lab",
+   "db": "db.sql",
+   "items": [
+    {
+     "id": "r8",
+     "title": "Stock by warehouse",
+     "zh": "按仓库汇总",
+     "example": "SELECT warehouse,\n       COUNT(*)     AS skus,\n       SUM(on_hand) AS total_units\nFROM inventory\nGROUP BY warehouse;"
+    }
+   ]
+  },
+  {
+   "type": "text",
+   "md": "### 这一节你要带走的三句话\n\n1. 书写顺序 SELECT → FROM → WHERE → GROUP BY → HAVING → ORDER BY；执行顺序是 FROM → WHERE → GROUP BY → HAVING → SELECT → ORDER BY。\n2. 判断空值用 `IS NULL`，放在 WHERE 里是过滤；放进 SELECT 是生成一列真 / 假（SQL Server 要用 CASE WHEN）。\n3. GROUP BY 每组一行，SELECT 里没被聚合的列都要写进 GROUP BY。"
+  },
+  {
+   "type": "think",
+   "q": "**（实践）** 改写 r8：只看 SG-Tuas 和 MY-Shah Alam 两个仓库，按总库存从大到小排。",
+   "a": "`SELECT warehouse, COUNT(*) AS skus, SUM(on_hand) AS total_units FROM inventory WHERE warehouse IN ('SG-Tuas', 'MY-Shah Alam') GROUP BY warehouse ORDER BY total_units DESC;` 筛仓库是筛行，放 WHERE；ORDER BY 在 SELECT 之后执行，所以可以用别名 total_units。"
+  },
+  {
+   "type": "think",
+   "q": "**（概念辨析）** `COUNT(*)` 和 `COUNT(delivered_date)` 在 shipments 表上什么时候结果不同？",
+   "a": "当 delivered_date 有 NULL 时。`COUNT(*)` 数所有行，`COUNT(delivered_date)` 只数这一列不为 NULL 的行。比如还在路上、没送达的发货，delivered_date 是空的，就不会被后者数进去。本课的练习数据里 delivered_date 没有空值，所以两者相等。"
+  },
+  {
+   "type": "think",
+   "q": "**（联系工作）** 你在 Excel 里做过的哪些操作，分别对应 WHERE、GROUP BY 和 ORDER BY？",
+   "a": "筛选（Filter）对应 WHERE；数据透视表的行标签 + 求和 / 计数对应 GROUP BY + 聚合函数；排序（Sort）对应 ORDER BY。区别是 SQL 每一步都写成文字，可以保存、复用、给别人检查。"
+  },
+  {
+   "type": "keywords",
+   "items": [
+    [
+     "查询语句",
+     "SELECT statement",
+     "从表里取数据的语句，只读不改"
+    ],
+    [
+     "执行顺序",
+     "logical processing order",
+     "FROM → WHERE → GROUP BY → HAVING → SELECT → ORDER BY"
+    ],
+    [
+     "别名",
+     "alias",
+     "用 AS 给列或表起的名字"
+    ],
+    [
+     "筛选条件",
+     "predicate",
+     "WHERE 后面的判断式"
+    ],
+    [
+     "空值",
+     "NULL",
+     "未知 / 没有值，用 IS NULL 判断"
+    ],
+    [
+     "模糊匹配",
+     "LIKE",
+     "% 代表任意多个字符，_ 代表一个字符"
+    ],
+    [
+     "去重",
+     "DISTINCT",
+     "去掉完全相同的行"
+    ],
+    [
+     "聚合函数",
+     "aggregate function",
+     "COUNT、SUM、AVG、MIN、MAX"
+    ],
+    [
+     "分组",
+     "GROUP BY",
+     "每组输出一行"
+    ],
+    [
+     "排序",
+     "ORDER BY",
+     "ASC 从小到大（默认），DESC 从大到小"
+    ],
+    [
+     "取前几行",
+     "LIMIT / TOP",
+     "SQLite、MySQL 用 LIMIT；SQL Server 用 TOP"
+    ],
+    [
+     "注释",
+     "comment",
+     "-- 到行尾；/* … */ 到结束符"
+    ]
+   ]
+  }
+ ],
+ "references": [
+  {
+   "title": "SQLite 官方文档：SQL 语法",
+   "url": "https://www.sqlite.org/lang.html",
+   "note": "本课练习用的 SQLite 写法"
+  },
+  {
+   "title": "Microsoft Learn：SELECT 语句（T-SQL）",
+   "url": "https://learn.microsoft.com/en-us/sql/t-sql/queries/select-transact-sql",
+   "note": "SQL Server 的写法和执行顺序"
+  },
+  {
+   "title": "LeetCode：SQL 50 题学习计划",
+   "url": "https://leetcode.com/studyplan/top-sql-50/",
+   "note": "做完本课后接着刷；可以选 MS SQL Server 写法"
+  }
+ ],
+ "quiz": {
+  "questions": [
+   {
+    "q": "下面这条查询会怎样？\n\n```text\nSELECT status, COUNT(*) AS n\nFROM orders\nWHERE n > 5\nGROUP BY status;\n```",
+    "options": [
+     "正常返回订单数大于 5 的状态",
+     "报错：执行 WHERE 时，别名 n 还不存在",
+     "正常返回所有状态，WHERE 被忽略",
+     "报错：COUNT 不能和 GROUP BY 一起用"
+    ],
+    "answer": 1,
+    "explain": "WHERE 在 SELECT 之前执行，那时 n 还没算出来。对汇总结果筛选要写 `HAVING COUNT(*) > 5`。"
+   },
+   {
+    "q": "在 SQL Server 里，下面这条语句输出什么？\n\n```text\nSELECT 7 / 2;\n```",
+    "options": [
+     "3.5",
+     "4",
+     "3",
+     "报错"
+    ],
+    "answer": 2,
+    "explain": "两个整数相除是整数除法，小数部分直接丢掉。要得到 3.5，写 `7.0 / 2` 或 `7 * 1.0 / 2`。"
+   },
+   {
+    "q": "想找出还没送达（delivered_date 为空）的发货记录，正确的写法是：",
+    "options": [
+     "WHERE delivered_date IS NULL",
+     "WHERE delivered_date = ''",
+     "WHERE delivered_date = NULL",
+     "SELECT delivered_date IS NULL FROM shipments"
+    ],
+    "answer": 0,
+    "explain": "和 NULL 比较永远不为真，`= NULL` 一行也筛不出来；空字符串不是 NULL；把判断放进 SELECT 只是多一列真 / 假，不会过滤行。"
+   }
+  ]
+ }
+}

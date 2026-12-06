@@ -430,3 +430,67 @@
 .gq-flag{flex:none;font-size:12px;font-weight:700;color:var(--ink-faint);background:transparent;border:1px dashed var(--border);border-radius:999px;padding:2px 10px;cursor:pointer;line-height:1.6;}
 .gq-flag:hover{color:var(--ink);border-color:var(--ink-faint);}
 .gq-flag.on{color:var(--accent);background:var(--accent-soft);border:1px solid var(--accent);}
+
+/* 常见词僻义课（gre-pw）：常见意思一行 + 例句（js/study/render-content.js 的 exampleHTML） */
+.vcommon{font-size:13px;color:var(--ink-faint);margin-top:4px;display:flex;gap:6px;align-items:baseline;}
+.vlabel.vcm{color:var(--ink-soft);background:var(--surface-2);}
+.vlabel.vgre{color:var(--burgundy);background:var(--burgundy-soft);margin-right:6px;}
+.vex{margin-top:8px;padding:8px 10px;border-left:3px solid var(--accent-soft);background:var(--bg);border-radius:6px;}
+.vex-en{font-size:14px;line-height:1.6;color:var(--ink);}
+.vex-w{background:var(--accent-soft);color:inherit;padding:0 2px;border-radius:3px;font-weight:700;}
+.vex-zh{font-size:13px;color:var(--ink-soft);margin-top:4px;line-height:1.55;}
+.vex-src{font-size:11.5px;color:var(--ink-faint);margin-top:4px;}
+
+/* ---------- SQL 练习块（sql-lab，js/study/sqllab.js） ---------- */
+.sqllab{display:flex;flex-direction:column;gap:14px;}
+.sl-tn{font-family:'IBM Plex Mono',monospace;font-size:.9em;font-weight:600;background:var(--accent-soft);color:var(--accent-ink);padding:1px 6px;border-radius:5px;white-space:nowrap;}
+.sl-case{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:12px 14px;}
+.sl-case summary{cursor:pointer;list-style:none;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;}
+.sl-case summary::-webkit-details-marker{display:none;}
+.sl-case-title{font-weight:800;font-size:17px;}
+.sl-case-sub{font-size:12.5px;color:var(--ink-faint);}
+.sl-case-sub::after{content:' ▾';}
+.sl-case[open] .sl-case-sub::after{content:' ▴';}
+.sl-story{margin-top:8px;}
+.sl-legend{font-size:13px;color:var(--ink-soft);margin:4px 0 10px;}
+.sl-tables{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:10px;}
+.sl-table{border:1px solid var(--border);border-radius:10px;overflow:hidden;min-width:0;}
+.sl-table-head{display:flex;justify-content:space-between;gap:8px;align-items:baseline;background:var(--ink);color:var(--surface);padding:6px 10px;font-family:'IBM Plex Mono',monospace;font-weight:600;font-size:14px;}
+.sl-rows{font-family:inherit;font-weight:500;font-size:11.5px;opacity:.75;}
+.sl-table-desc{font-size:12.5px;color:var(--ink-soft);padding:6px 10px 0;}
+.sl-table dl{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:6px 10px;font-size:12.5px;}
+.sl-table dt{font-family:'IBM Plex Mono',monospace;}
+.sl-table dd{margin:0;color:var(--ink-soft);}
+.sl-table .sl-sample{margin:4px 10px 10px;}
+.sl-item{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:12px 14px;min-width:0;}
+.sl-demo{border-style:dashed;}
+.sl-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;}
+.sl-id{font-family:'IBM Plex Mono',monospace;font-weight:600;background:var(--accent);color:var(--accent-ink);padding:1px 8px;border-radius:6px;font-size:13px;}
+.sl-title{font-weight:800;font-size:16px;flex:1 1 auto;}
+.sl-zh{font-weight:600;color:var(--ink-soft);font-size:14px;}
+.sl-lvl{font-size:12px;font-weight:700;padding:1px 9px;border-radius:20px;border:1.5px solid currentColor;}
+.sl-Easy{color:var(--teal);}.sl-Medium{color:var(--accent);}.sl-Hard{color:var(--danger);}
+.sl-ok{font-size:12.5px;font-weight:700;color:var(--teal);}
+.sl-concept{font-size:12.5px;color:var(--ink-faint);margin-top:2px;}
+.sl-q p,.sl-qzh p{margin:6px 0;}
+.sl-qzh{color:var(--ink-soft);font-size:14px;border-left:3px solid var(--border);padding-left:10px;}
+.sl-cap{font-size:12.5px;font-weight:700;color:var(--ink-soft);margin:8px 0 4px;}
+.sl-ed{display:block;width:100%;box-sizing:border-box;margin-top:10px;font-family:'IBM Plex Mono',monospace;font-size:16px;line-height:1.5;padding:10px 12px;border:1.5px solid var(--border);border-radius:10px;background:var(--bg);color:var(--ink);resize:vertical;tab-size:2;white-space:pre;overflow-x:auto;}
+.sl-ed:focus{outline:none;border-color:var(--accent);}
+.sl-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;}
+.sl-btns button{min-height:40px;}
+.sl-msg{font-weight:700;font-size:14px;margin-top:8px;min-height:0;}
+.sl-msg.ok{color:var(--teal);}.sl-msg.bad{color:var(--danger);}
+.sl-scroll{overflow-x:auto;max-width:100%;}
+.sl-res{margin-top:6px;max-height:420px;overflow:auto;}
+.sl-cnt{font-size:12px;color:var(--ink-faint);margin:4px 0;}
+.lesson .sl-grid{border-collapse:collapse;font-family:'IBM Plex Mono',monospace;font-size:12.5px;width:auto;margin:0;}
+.lesson .sl-grid th,.lesson .sl-grid td{border:1px solid var(--border);padding:3px 8px;white-space:nowrap;text-align:left;}
+.lesson .sl-grid th{background:var(--surface-2);font-weight:600;}
+.lesson .sl-grid td.n{text-align:right;}
+.sl-note{background:var(--surface-2);border-left:3px solid var(--accent);border-radius:6px;padding:8px 12px;margin-top:8px;font-size:14px;}
+.sl-note.sl-ss{border-left-color:var(--teal);}
+.sl-extra pre{margin:4px 0 8px;}
+.sl-extra .sl-load{margin-top:2px;}
+.sl-foot{font-size:12.5px;color:var(--ink-faint);}
+.sl-dbreset{background:none;border:none;padding:0;color:var(--teal);font-weight:700;font-size:12.5px;cursor:pointer;text-decoration:underline;}
