@@ -1,0 +1,267 @@
+{
+ "id": "l3",
+ "title": "阶梯练习（三）：窗口函数",
+ "en": "Step-by-step III: Window Functions",
+ "minutes": 35,
+ "objectives": [
+  "用 **ROW_NUMBER() OVER** 编号，加 **PARTITION BY** 分组编号",
+  "把窗口函数放进 CTE，外层筛 `rn = 1` 取每组第一",
+  "用 `SUM() OVER (ORDER BY …)` 算累计值，用 **LAG** 取上一行，算环比（Case 1.7、1.8）"
+ ],
+ "blocks": [
+  {
+   "type": "sql-lab",
+   "db": "db.sql",
+   "case": {
+    "title": "阶梯练习 · Step by step",
+    "story": "Same tables as Case 1. Four ladders: **A** joins + totals (warm-up) → **B** CASE WHEN (SQL's \"if\") → **C** CTEs (WITH … AS) → **D** window functions. Each question adds **one** new thing — the yellow line says what. The last question of each ladder is a Case 1 question.\n\n和 Case 1 用同一套表。四段阶梯：A 连表 + 汇总热身 → B CASE WHEN（SQL 里的 if）→ C CTE（WITH … AS）→ D 窗口函数。每题只比上一题多一样新东西，黄色那行写了新加的是什么。每段最后一题就是 Case 1 的原题。",
+    "tables": [
+     {
+      "name": "customers",
+      "desc": "One row per customer. 每个客户一行",
+      "cols": [
+       [
+        "customer_id",
+        "integer, primary key"
+       ],
+       [
+        "customer_name",
+        "text"
+       ],
+       [
+        "country",
+        "'Singapore', 'Malaysia' or 'Vietnam'"
+       ],
+       [
+        "channel",
+        "'Retail', 'Clinic', 'eCommerce' or 'Distributor'"
+       ]
+      ]
+     },
+     {
+      "name": "orders",
+      "desc": "One row per order (order header). 订单抬头，每张订单一行",
+      "cols": [
+       [
+        "order_id",
+        "integer, primary key"
+       ],
+       [
+        "customer_id",
+        "→ customers.customer_id"
+       ],
+       [
+        "order_date",
+        "date, 'YYYY-MM-DD'"
+       ],
+       [
+        "status",
+        "'Shipped', 'Pending' or 'Cancelled'"
+       ]
+      ]
+     },
+     {
+      "name": "order_lines",
+      "desc": "One row per product on an order. 订单明细，每张订单里的每个产品一行",
+      "cols": [
+       [
+        "order_id",
+        "→ orders.order_id"
+       ],
+       [
+        "line_no",
+        "line number within the order"
+       ],
+       [
+        "sku",
+        "→ products.sku"
+       ],
+       [
+        "qty",
+        "units ordered"
+       ],
+       [
+        "unit_price",
+        "price actually charged per unit"
+       ]
+      ]
+     },
+     {
+      "name": "products",
+      "desc": "Product master. 产品主数据",
+      "cols": [
+       [
+        "sku",
+        "text, primary key"
+       ],
+       [
+        "product_name",
+        "text"
+       ],
+       [
+        "category",
+        "'Blood Pressure', 'Respiratory' or 'Thermometer'"
+       ],
+       [
+        "unit_price",
+        "list price"
+       ]
+      ]
+     },
+     {
+      "name": "inventory",
+      "desc": "One row per SKU per warehouse (snapshot at 30 Jun 2026). 每个 SKU 在每个仓库一行（2026-06-30 的库存快照）",
+      "cols": [
+       [
+        "sku",
+        "→ products.sku"
+       ],
+       [
+        "warehouse",
+        "'SG-Tuas', 'MY-Shah Alam' or 'VN-HCM'"
+       ],
+       [
+        "on_hand",
+        "units in stock"
+       ],
+       [
+        "safety_stock",
+        "minimum units the warehouse should keep"
+       ]
+      ]
+     }
+    ],
+    "collapsed": true
+   },
+   "items": [
+    {
+     "id": "D1",
+     "title": "Number products by price",
+     "level": "Step",
+     "concept": "ROW_NUMBER() OVER (ORDER BY)",
+     "new": "第一个窗口函数：给每行编号，行数不变",
+     "q": "Return `sku`, `unit_price` and `rn`: 1 for the most expensive product, 2 for the next, and so on.",
+     "qzh": "返回 `sku`、`unit_price` 和编号 `rn`：最贵的是 1，第二贵的是 2，依次往下。",
+     "hint": "ROW_NUMBER() OVER (ORDER BY unit_price DESC) AS rn",
+     "answer": "SELECT sku, unit_price,\n       ROW_NUMBER() OVER (ORDER BY unit_price DESC) AS rn\nFROM products;"
+    },
+    {
+     "id": "D2",
+     "title": "Number products by price within category",
+     "level": "Step",
+     "concept": "PARTITION BY",
+     "new": "加 PARTITION BY：每个类别各自从 1 编号",
+     "q": "Return `category`, `sku`, `unit_price` and `rn`, where numbering restarts at 1 in each category (most expensive = 1).",
+     "qzh": "返回 `category`、`sku`、`unit_price` 和 `rn`，每个类别里各自从 1 开始编号（最贵的是 1）。",
+     "hint": "ROW_NUMBER() OVER (PARTITION BY category ORDER BY unit_price DESC)",
+     "answer": "SELECT category, sku, unit_price,\n       ROW_NUMBER() OVER (PARTITION BY category ORDER BY unit_price DESC) AS rn\nFROM products;"
+    },
+    {
+     "id": "D3",
+     "title": "Most expensive product per category",
+     "level": "Step",
+     "concept": "CTE + WHERE rn = 1",
+     "new": "把 D2 放进 CTE，外面筛 rn = 1",
+     "q": "Return `category`, `sku` and `unit_price` of the most expensive product in each category.",
+     "qzh": "返回每个类别里最贵的那个产品：`category`、`sku`、`unit_price`。",
+     "hint": "窗口函数不能写在 WHERE 里：WITH r AS ( D2 的查询 ) SELECT category, sku, unit_price FROM r WHERE rn = 1;",
+     "answer": "WITH r AS (\n  SELECT category, sku, unit_price,\n         ROW_NUMBER() OVER (PARTITION BY category ORDER BY unit_price DESC) AS rn\n  FROM products\n)\nSELECT category, sku, unit_price\nFROM r\nWHERE rn = 1;"
+    },
+    {
+     "id": "D4",
+     "title": "Running total of monthly revenue",
+     "level": "Step",
+     "concept": "SUM() OVER (ORDER BY) (= Case 1.7)",
+     "new": "B6 放进 CTE，加一列累计值（就是 Case 1.7）",
+     "q": "Return `month`, `revenue` (Shipped) and `running_total`, oldest month first.",
+     "qzh": "每月 Shipped 销售额，再加一列累计值：返回 `month`、`revenue`、`running_total`，按月份从早到晚。",
+     "hint": "WITH monthly AS ( B6 的查询，去掉 ORDER BY ) SELECT month, revenue, SUM(revenue) OVER (ORDER BY month) AS running_total FROM monthly ORDER BY month;",
+     "answer": "WITH monthly AS (\n  SELECT strftime('%Y-%m', o.order_date) AS month,\n         SUM(ol.qty * ol.unit_price) AS revenue\n  FROM order_lines ol\n  JOIN orders o ON o.order_id = ol.order_id\n  WHERE o.status = 'Shipped'\n  GROUP BY strftime('%Y-%m', o.order_date)\n)\nSELECT month, revenue,\n       SUM(revenue) OVER (ORDER BY month) AS running_total\nFROM monthly\nORDER BY month;",
+     "ordered": true
+    },
+    {
+     "id": "D5",
+     "title": "Previous month's revenue",
+     "level": "Step",
+     "concept": "LAG()",
+     "new": "累计值换成 LAG：取上个月的值",
+     "q": "Return `month`, `revenue` and `prev_revenue` (last month's revenue; NULL for the first month), oldest first.",
+     "qzh": "返回 `month`、`revenue` 和上个月的销售额 `prev_revenue`（第一个月是 NULL），按月份从早到晚。",
+     "hint": "把 D4 的 SUM(revenue) OVER (ORDER BY month) 换成 LAG(revenue) OVER (ORDER BY month)。",
+     "answer": "WITH monthly AS (\n  SELECT strftime('%Y-%m', o.order_date) AS month,\n         SUM(ol.qty * ol.unit_price) AS revenue\n  FROM order_lines ol\n  JOIN orders o ON o.order_id = ol.order_id\n  WHERE o.status = 'Shipped'\n  GROUP BY strftime('%Y-%m', o.order_date)\n)\nSELECT month, revenue,\n       LAG(revenue) OVER (ORDER BY month) AS prev_revenue\nFROM monthly\nORDER BY month;",
+     "ordered": true
+    },
+    {
+     "id": "D6",
+     "title": "Month-over-month growth",
+     "level": "Step",
+     "concept": "Growth % (= Case 1.8)",
+     "new": "用 revenue 和 prev_revenue 算增长率（就是 Case 1.8）",
+     "q": "Add `pct_change` = (revenue − prev_revenue) ÷ prev_revenue × 100, rounded to 1 decimal. Return `month`, `revenue`, `prev_revenue`, `pct_change`.",
+     "qzh": "在 D5 上加一列增长率 `pct_change` =（revenue − prev_revenue）÷ prev_revenue × 100，保留 1 位小数。",
+     "hint": "ROUND(100.0 * (revenue - LAG(revenue) OVER (ORDER BY month)) / LAG(revenue) OVER (ORDER BY month), 1)",
+     "answer": "WITH monthly AS (\n  SELECT strftime('%Y-%m', o.order_date) AS month,\n         SUM(ol.qty * ol.unit_price) AS revenue\n  FROM order_lines ol\n  JOIN orders o ON o.order_id = ol.order_id\n  WHERE o.status = 'Shipped'\n  GROUP BY strftime('%Y-%m', o.order_date)\n)\nSELECT month, revenue,\n       LAG(revenue) OVER (ORDER BY month) AS prev_revenue,\n       ROUND(100.0 * (revenue - LAG(revenue) OVER (ORDER BY month))\n             / LAG(revenue) OVER (ORDER BY month), 1) AS pct_change\nFROM monthly\nORDER BY month;",
+     "ordered": true
+    }
+   ]
+  },
+  {
+   "type": "keywords",
+   "items": [
+    [
+     "窗口函数",
+     "window function",
+     "在每行旁边附上一个按组 / 按顺序算出来的值，行数不变"
+    ],
+    [
+     "分区",
+     "PARTITION BY",
+     "窗口里的「分组」，每组各自编号或汇总"
+    ],
+    [
+     "上一行",
+     "LAG",
+     "取同一窗口里上一行的值"
+    ]
+   ]
+  }
+ ],
+ "references": [
+  {
+   "title": "SQLite 官方文档：SQL 语法",
+   "url": "https://www.sqlite.org/lang.html",
+   "note": "本课练习用的 SQLite 写法"
+  },
+  {
+   "title": "LeetCode：SQL 50 题学习计划",
+   "url": "https://leetcode.com/studyplan/top-sql-50/",
+   "note": "做完本课后接着刷；可以选 MS SQL Server 写法"
+  }
+ ],
+ "quiz": {
+  "questions": [
+   {
+    "q": "`ROW_NUMBER() OVER (PARTITION BY category ORDER BY unit_price DESC)` 和 `GROUP BY category` 最大的区别是：",
+    "options": [
+     "窗口函数不减少行数，每行都保留；GROUP BY 每组压成一行",
+     "没有区别",
+     "GROUP BY 更快",
+     "窗口函数不能排序"
+    ],
+    "answer": 0,
+    "explain": "窗口函数只是在每行旁边加一列，原来的行都还在；GROUP BY 会把每组合成一行。"
+   },
+   {
+    "q": "D3 要取每个类别最贵的产品，为什么要把 D2 放进 CTE，再在外面写 `WHERE rn = 1`？",
+    "options": [
+     "因为 CTE 更快",
+     "因为 ROW_NUMBER 只能在 CTE 里用",
+     "因为窗口函数在 SELECT 阶段才算出来，同一层的 WHERE 还看不到 rn",
+     "因为 rn 是保留字"
+    ],
+    "answer": 2,
+    "explain": "执行顺序是 WHERE 在 SELECT 之前；要在外面一层才能筛窗口函数的结果。"
+   }
+  ]
+ }
+}

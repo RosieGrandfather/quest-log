@@ -1,0 +1,287 @@
+{
+ "id": "l2",
+ "title": "阶梯练习（二）：CTE（WITH … AS）",
+ "en": "Step-by-step II: CTEs (WITH … AS)",
+ "minutes": 40,
+ "objectives": [
+  "用 **CTE** 先算出中间结果、起名字，再在外层筛选、汇总",
+  "把 CTE 和 **CASE、JOIN** 组合使用",
+  "写 **两个 CTE**：一个用另一个的结果，或两个各自汇总后再 JOIN（避免行数放大）"
+ ],
+ "blocks": [
+  {
+   "type": "sql-lab",
+   "db": "db.sql",
+   "case": {
+    "title": "阶梯练习 · Step by step",
+    "story": "Same tables as Case 1. Four ladders: **A** joins + totals (warm-up) → **B** CASE WHEN (SQL's \"if\") → **C** CTEs (WITH … AS) → **D** window functions. Each question adds **one** new thing — the yellow line says what. The last question of each ladder is a Case 1 question.\n\n和 Case 1 用同一套表。四段阶梯：A 连表 + 汇总热身 → B CASE WHEN（SQL 里的 if）→ C CTE（WITH … AS）→ D 窗口函数。每题只比上一题多一样新东西，黄色那行写了新加的是什么。每段最后一题就是 Case 1 的原题。",
+    "tables": [
+     {
+      "name": "customers",
+      "desc": "One row per customer. 每个客户一行",
+      "cols": [
+       [
+        "customer_id",
+        "integer, primary key"
+       ],
+       [
+        "customer_name",
+        "text"
+       ],
+       [
+        "country",
+        "'Singapore', 'Malaysia' or 'Vietnam'"
+       ],
+       [
+        "channel",
+        "'Retail', 'Clinic', 'eCommerce' or 'Distributor'"
+       ]
+      ]
+     },
+     {
+      "name": "orders",
+      "desc": "One row per order (order header). 订单抬头，每张订单一行",
+      "cols": [
+       [
+        "order_id",
+        "integer, primary key"
+       ],
+       [
+        "customer_id",
+        "→ customers.customer_id"
+       ],
+       [
+        "order_date",
+        "date, 'YYYY-MM-DD'"
+       ],
+       [
+        "status",
+        "'Shipped', 'Pending' or 'Cancelled'"
+       ]
+      ]
+     },
+     {
+      "name": "order_lines",
+      "desc": "One row per product on an order. 订单明细，每张订单里的每个产品一行",
+      "cols": [
+       [
+        "order_id",
+        "→ orders.order_id"
+       ],
+       [
+        "line_no",
+        "line number within the order"
+       ],
+       [
+        "sku",
+        "→ products.sku"
+       ],
+       [
+        "qty",
+        "units ordered"
+       ],
+       [
+        "unit_price",
+        "price actually charged per unit"
+       ]
+      ]
+     },
+     {
+      "name": "products",
+      "desc": "Product master. 产品主数据",
+      "cols": [
+       [
+        "sku",
+        "text, primary key"
+       ],
+       [
+        "product_name",
+        "text"
+       ],
+       [
+        "category",
+        "'Blood Pressure', 'Respiratory' or 'Thermometer'"
+       ],
+       [
+        "unit_price",
+        "list price"
+       ]
+      ]
+     },
+     {
+      "name": "inventory",
+      "desc": "One row per SKU per warehouse (snapshot at 30 Jun 2026). 每个 SKU 在每个仓库一行（2026-06-30 的库存快照）",
+      "cols": [
+       [
+        "sku",
+        "→ products.sku"
+       ],
+       [
+        "warehouse",
+        "'SG-Tuas', 'MY-Shah Alam' or 'VN-HCM'"
+       ],
+       [
+        "on_hand",
+        "units in stock"
+       ],
+       [
+        "safety_stock",
+        "minimum units the warehouse should keep"
+       ]
+      ]
+     }
+    ],
+    "collapsed": true
+   },
+   "items": [
+    {
+     "id": "C1",
+     "title": "Big orders, using a CTE",
+     "level": "Step",
+     "concept": "CTE (WITH … AS)",
+     "new": "第一个 CTE：先算每单金额、起名字，再从它里面筛",
+     "q": "Write a CTE `order_totals` that returns each `order_id` and its `order_value` (SUM of qty × unit_price). Then select from it the orders with `order_value` > 5000.",
+     "qzh": "写一个 CTE，名字叫 `order_totals`，算出每张订单的 `order_id` 和金额 `order_value`。再从它里面选出金额大于 5000 的订单。",
+     "hint": "WITH order_totals AS ( SELECT order_id, SUM(qty * unit_price) AS order_value FROM order_lines GROUP BY order_id ) SELECT order_id, order_value FROM order_totals WHERE order_value > 5000;",
+     "answer": "WITH order_totals AS (\n  SELECT order_id, SUM(qty * unit_price) AS order_value\n  FROM order_lines\n  GROUP BY order_id\n)\nSELECT order_id, order_value\nFROM order_totals\nWHERE order_value > 5000;"
+    },
+    {
+     "id": "C2",
+     "title": "Average order value",
+     "level": "Step",
+     "concept": "Aggregate over a CTE",
+     "new": "对 CTE 的结果再求平均",
+     "q": "Using the same CTE, return the average order value as `avg_value`.",
+     "qzh": "用同一个 CTE，算出所有订单金额的平均值 `avg_value`。",
+     "hint": "WITH … SELECT AVG(order_value) AS avg_value FROM order_totals;（不是 AVG(qty * unit_price)，那是每行明细的平均。）",
+     "answer": "WITH order_totals AS (\n  SELECT order_id, SUM(qty * unit_price) AS order_value\n  FROM order_lines\n  GROUP BY order_id\n)\nSELECT AVG(order_value) AS avg_value\nFROM order_totals;"
+    },
+    {
+     "id": "C3",
+     "title": "Orders above average value",
+     "level": "Step",
+     "concept": "Compare to a subquery (= Case 1.5)",
+     "new": "把 C1 的 5000 换成 C2 算出来的平均值（就是 Case 1.5）",
+     "q": "Return `order_id` and `order_value` for orders above the average order value.",
+     "qzh": "返回金额高于平均订单金额的订单：`order_id`、`order_value`。",
+     "hint": "C1 的 WHERE order_value > 5000，把 5000 换成 (SELECT AVG(order_value) FROM order_totals)。",
+     "answer": "WITH order_totals AS (\n  SELECT order_id, SUM(qty * unit_price) AS order_value\n  FROM order_lines\n  GROUP BY order_id\n)\nSELECT order_id, order_value\nFROM order_totals\nWHERE order_value > (SELECT AVG(order_value) FROM order_totals);"
+    },
+    {
+     "id": "C4",
+     "title": "Label each order vs average",
+     "level": "Step",
+     "concept": "CTE + CASE",
+     "new": "CTE 和 B 段的 CASE 合起来：每单标出高于还是低于平均",
+     "q": "Return `order_id`, `order_value` and `band`: 'Above avg' when the order value is above the average order value, otherwise 'Below avg'.",
+     "qzh": "返回 `order_id`、`order_value` 和 `band`：金额高于平均值的是 'Above avg'，其他是 'Below avg'。",
+     "hint": "在 C3 的基础上去掉 WHERE，改成在 SELECT 里写 CASE WHEN order_value > (SELECT AVG(order_value) FROM order_totals) THEN 'Above avg' ELSE 'Below avg' END AS band。",
+     "answer": "WITH order_totals AS (\n  SELECT order_id, SUM(qty * unit_price) AS order_value\n  FROM order_lines\n  GROUP BY order_id\n)\nSELECT order_id, order_value,\n       CASE WHEN order_value > (SELECT AVG(order_value) FROM order_totals)\n            THEN 'Above avg' ELSE 'Below avg' END AS band\nFROM order_totals;"
+    },
+    {
+     "id": "C5",
+     "title": "Big orders with customer names",
+     "level": "Step",
+     "concept": "CTE + JOIN",
+     "new": "把 CTE 当成一张表，再 JOIN 别的表补信息",
+     "q": "For orders with `order_value` > 5000, return `order_id`, `customer_name` and `order_value`.",
+     "qzh": "对金额大于 5000 的订单，返回 `order_id`、客户名 `customer_name` 和 `order_value`。",
+     "hint": "WITH order_totals AS (…) SELECT t.order_id, c.customer_name, t.order_value FROM order_totals t JOIN orders o ON o.order_id = t.order_id JOIN customers c ON c.customer_id = o.customer_id WHERE t.order_value > 5000;",
+     "answer": "WITH order_totals AS (\n  SELECT order_id, SUM(qty * unit_price) AS order_value\n  FROM order_lines\n  GROUP BY order_id\n)\nSELECT t.order_id, c.customer_name, t.order_value\nFROM order_totals t\nJOIN orders o    ON o.order_id = t.order_id\nJOIN customers c ON c.customer_id = o.customer_id\nWHERE t.order_value > 5000;"
+    },
+    {
+     "id": "C6",
+     "title": "Customers above average customer revenue",
+     "level": "Step",
+     "concept": "Two CTEs, the second uses the first",
+     "new": "写两个 CTE，第二个用第一个的结果",
+     "q": "CTE 1 `cust_rev`: each customer's non-cancelled revenue (`customer_name`, `revenue`). CTE 2 `avg_rev`: the average of those revenues (`avg_revenue`). Return `customer_name` and `revenue` for customers above that average.",
+     "qzh": "第 1 个 CTE `cust_rev`：每个客户非 Cancelled 订单的销售额（`customer_name`、`revenue`）。第 2 个 CTE `avg_rev`：这些销售额的平均值 `avg_revenue`。最后返回销售额高于平均值的客户：`customer_name`、`revenue`。",
+     "hint": "两个 CTE 用逗号隔开：WITH cust_rev AS (…), avg_rev AS (SELECT AVG(revenue) AS avg_revenue FROM cust_rev) SELECT … FROM cust_rev CROSS JOIN avg_rev WHERE revenue > avg_revenue;（avg_rev 只有一行，CROSS JOIN 把它附到每一行上。）",
+     "answer": "WITH cust_rev AS (\n  SELECT c.customer_name, SUM(ol.qty * ol.unit_price) AS revenue\n  FROM customers c\n  JOIN orders o       ON o.customer_id = c.customer_id\n  JOIN order_lines ol ON ol.order_id  = o.order_id\n  WHERE o.status <> 'Cancelled'\n  GROUP BY c.customer_name\n),\navg_rev AS (\n  SELECT AVG(revenue) AS avg_revenue FROM cust_rev\n)\nSELECT customer_name, revenue\nFROM cust_rev\nCROSS JOIN avg_rev\nWHERE revenue > avg_revenue;"
+    },
+    {
+     "id": "C7",
+     "title": "Stock and sales per SKU",
+     "level": "Step",
+     "concept": "Two CTEs joined together",
+     "new": "两个互不相关的 CTE，各自汇总后再 JOIN",
+     "q": "CTE `stock`: total `on_hand` per `sku` from {{inventory}}. CTE `sales`: total `qty` sold per `sku` (non-cancelled orders). Return `sku`, `total_on_hand`, `total_sold`.",
+     "qzh": "CTE `stock`：{{inventory}} 里每个 `sku` 的总库存。CTE `sales`：每个 `sku` 在非 Cancelled 订单里的总销量。最后按 sku 连起来，返回 `sku`、`total_on_hand`、`total_sold`。",
+     "hint": "两边要先各自 GROUP BY sku 变成一 SKU 一行，再 JOIN。直接把 inventory 和 order_lines 连起来求和，数字会被放大（每个 SKU 有 3 个仓库）。",
+     "answer": "WITH stock AS (\n  SELECT sku, SUM(on_hand) AS total_on_hand\n  FROM inventory\n  GROUP BY sku\n),\nsales AS (\n  SELECT ol.sku, SUM(ol.qty) AS total_sold\n  FROM order_lines ol\n  JOIN orders o ON o.order_id = ol.order_id\n  WHERE o.status <> 'Cancelled'\n  GROUP BY ol.sku\n)\nSELECT st.sku, st.total_on_hand, sa.total_sold\nFROM stock st\nJOIN sales sa ON sa.sku = st.sku;"
+    },
+    {
+     "id": "C8",
+     "title": "Months of stock cover",
+     "level": "Step",
+     "concept": "Calculation on joined CTEs (≈ Case 2.6)",
+     "new": "在 C7 的结果上算一个比率：库存够卖几个月",
+     "q": "Add `months_cover` = total_on_hand ÷ (total_sold ÷ 6), rounded to 1 decimal (6 months of sales). Return `sku`, `total_on_hand`, `total_sold`, `months_cover`, lowest cover first.",
+     "qzh": "在 C7 上加一列 `months_cover` = 总库存 ÷（总销量 ÷ 6），保留 1 位小数（销量是 6 个月的）。返回 `sku`、`total_on_hand`、`total_sold`、`months_cover`，覆盖月数从低到高。",
+     "hint": "ROUND(st.total_on_hand / (sa.total_sold / 6.0), 1) AS months_cover，再 ORDER BY months_cover。用 6.0 避免整数除法。",
+     "answer": "WITH stock AS (\n  SELECT sku, SUM(on_hand) AS total_on_hand\n  FROM inventory\n  GROUP BY sku\n),\nsales AS (\n  SELECT ol.sku, SUM(ol.qty) AS total_sold\n  FROM order_lines ol\n  JOIN orders o ON o.order_id = ol.order_id\n  WHERE o.status <> 'Cancelled'\n  GROUP BY ol.sku\n)\nSELECT st.sku, st.total_on_hand, sa.total_sold,\n       ROUND(st.total_on_hand / (sa.total_sold / 6.0), 1) AS months_cover\nFROM stock st\nJOIN sales sa ON sa.sku = st.sku\nORDER BY months_cover;",
+     "ordered": true
+    }
+   ]
+  },
+  {
+   "type": "keywords",
+   "items": [
+    [
+     "公用表表达式",
+     "CTE (WITH … AS)",
+     "给一段查询起名字，后面当成一张表用"
+    ],
+    [
+     "分步写",
+     "step-by-step query",
+     "先算每单金额，再算平均，再比较"
+    ],
+    [
+     "行数放大",
+     "fan-out",
+     "两张多行表直接 JOIN，数字被重复计算；先各自汇总再连"
+    ]
+   ]
+  }
+ ],
+ "references": [
+  {
+   "title": "SQLite 官方文档：SQL 语法",
+   "url": "https://www.sqlite.org/lang.html",
+   "note": "本课练习用的 SQLite 写法"
+  },
+  {
+   "title": "LeetCode：SQL 50 题学习计划",
+   "url": "https://leetcode.com/studyplan/top-sql-50/",
+   "note": "做完本课后接着刷；可以选 MS SQL Server 写法"
+  }
+ ],
+ "quiz": {
+  "questions": [
+   {
+    "q": "C3 要找「金额高于平均值」的订单，为什么不能直接写 `WHERE order_value > AVG(order_value)`？",
+    "options": [
+     "因为 AVG 只能用在 SELECT 里",
+     "因为 WHERE 在分组之前执行，不能直接用聚合函数；要先用 CTE 或子查询算出平均值",
+     "因为 order_value 是别名",
+     "因为 AVG 返回小数"
+    ],
+    "answer": 1,
+    "explain": "WHERE 逐行筛选，那时还没有「所有订单的平均值」；聚合要在子查询或 CTE 里先算好。"
+   },
+   {
+    "q": "写两个 CTE 时，正确的语法是：",
+    "options": [
+     "WITH a AS (…) WITH b AS (…) SELECT …",
+     "WITH a, b AS (…) SELECT …",
+     "WITH (a AS …; b AS …) SELECT …",
+     "WITH a AS (…), b AS (…) SELECT …"
+    ],
+    "answer": 3,
+    "explain": "只写一个 WITH，多个 CTE 用逗号隔开；后面的 CTE 可以引用前面的。"
+   }
+  ]
+ }
+}

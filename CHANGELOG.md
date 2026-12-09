@@ -1,5 +1,11 @@
 # 改动日志 (Changelog)
 
+## 2026-12-09 — sql-case 新增「阶梯练习」3 节（26 题，手机上直接写 SQL）
+- 把 `C:\projects\learning\SQL面试题\cases.js` 里的「Step by step 阶梯练习」26 题搬进 `sql-case`，分 3 节，排在 u02 速查后面、Case 1 前面：l1 连表热身 + CASE WHEN（A1–A4、B1–B8，45 分钟）、l2 CTE（C1–C8，40 分钟）、l3 窗口函数（D1–D6，35 分钟）。每节 2 道小测验。用的是 Case 1 那套表（l2、l3 另附 inventory 表说明）。
+- 每题保留「本题新加 New：…」一行（黄色），`sql-lab` 题目新增可选字段 `new`；难度 `Step` 显示为「阶梯」。
+- 新增 `tools/course/sqlcase/ladder.json`（LADDER 原样导出）；修改 `tools/course/sqlcase/build.py`（`ladder_block` / `ladder_unit`）、`js/study/sqllab.js`、`css/study.css`；生成 `courses/sql-case/l1.json`–`l3.json` 和 `course.json`。u01–u07 内容没有变化。
+- 验证：26 道参考答案在 `db.sql` 上用 SQLite 跑过，都有结果、无报错；`validate.py` 和 126 项 Node 测试通过。没有在浏览器里实测页面。
+
 ## 2026-12-07 — sql-0「SQL 实战」改成直接写 SQL，并审核内容（补 SQL Server 写法）
 - 所有代码块从「Python + sqlite3 + q() 辅助函数」改成 `sql-lab` 块：页面里直接写 SQL、点「▶ 运行」，结果显示成表格，不再需要下载 Python 环境（Pyodide）。原来一个代码块里的几条查询拆成几个可以单独运行的例子（共 83 个），讲义里的「读输出」改为「读结果」，所有数字都和页面里实际运行的结果核对过。
 - 每节最上面有「练习数据库（5 张表）」：列说明和前 3 行（第 1 节展开，其余收起）。原来用 Python 做的事改成纯 SQL：临时插入 / 回滚改成 `BEGIN … ROLLBACK` 或自带数据的 CTE（`UNION ALL` 临时加一行），暂存表用 `DROP TABLE IF EXISTS` 开头，都能重复运行；影响行数用 `changes()`；索引那段改看 `EXPLAIN QUERY PLAN` 的 SCAN / SEARCH；JDE 日期换算改用 SQL。

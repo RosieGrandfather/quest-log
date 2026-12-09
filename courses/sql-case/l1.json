@@ -1,0 +1,417 @@
+{
+ "id": "l1",
+ "title": "阶梯练习（一）：连表热身 + CASE WHEN",
+ "en": "Step-by-step I: Joins Warm-up & CASE WHEN",
+ "minutes": 45,
+ "objectives": [
+  "从 Case 1.4 的难度起步：**JOIN + GROUP BY + WHERE** 热身",
+  "用 **CASE WHEN** 给每行贴标签，按标签分组",
+  "把 CASE 放进 SUM，做 **条件计数 / 条件汇总**，最后写出 Case 1.6 的行转列"
+ ],
+ "blocks": [
+  {
+   "type": "sql-lab",
+   "db": "db.sql",
+   "case": {
+    "title": "阶梯练习 · Step by step",
+    "story": "Same tables as Case 1. Four ladders: **A** joins + totals (warm-up) → **B** CASE WHEN (SQL's \"if\") → **C** CTEs (WITH … AS) → **D** window functions. Each question adds **one** new thing — the yellow line says what. The last question of each ladder is a Case 1 question.\n\n和 Case 1 用同一套表。四段阶梯：A 连表 + 汇总热身 → B CASE WHEN（SQL 里的 if）→ C CTE（WITH … AS）→ D 窗口函数。每题只比上一题多一样新东西，黄色那行写了新加的是什么。每段最后一题就是 Case 1 的原题。",
+    "tables": [
+     {
+      "name": "customers",
+      "desc": "One row per customer. 每个客户一行",
+      "cols": [
+       [
+        "customer_id",
+        "integer, primary key"
+       ],
+       [
+        "customer_name",
+        "text"
+       ],
+       [
+        "country",
+        "'Singapore', 'Malaysia' or 'Vietnam'"
+       ],
+       [
+        "channel",
+        "'Retail', 'Clinic', 'eCommerce' or 'Distributor'"
+       ]
+      ]
+     },
+     {
+      "name": "orders",
+      "desc": "One row per order (order header). 订单抬头，每张订单一行",
+      "cols": [
+       [
+        "order_id",
+        "integer, primary key"
+       ],
+       [
+        "customer_id",
+        "→ customers.customer_id"
+       ],
+       [
+        "order_date",
+        "date, 'YYYY-MM-DD'"
+       ],
+       [
+        "status",
+        "'Shipped', 'Pending' or 'Cancelled'"
+       ]
+      ]
+     },
+     {
+      "name": "order_lines",
+      "desc": "One row per product on an order. 订单明细，每张订单里的每个产品一行",
+      "cols": [
+       [
+        "order_id",
+        "→ orders.order_id"
+       ],
+       [
+        "line_no",
+        "line number within the order"
+       ],
+       [
+        "sku",
+        "→ products.sku"
+       ],
+       [
+        "qty",
+        "units ordered"
+       ],
+       [
+        "unit_price",
+        "price actually charged per unit"
+       ]
+      ]
+     },
+     {
+      "name": "products",
+      "desc": "Product master. 产品主数据",
+      "cols": [
+       [
+        "sku",
+        "text, primary key"
+       ],
+       [
+        "product_name",
+        "text"
+       ],
+       [
+        "category",
+        "'Blood Pressure', 'Respiratory' or 'Thermometer'"
+       ],
+       [
+        "unit_price",
+        "list price"
+       ]
+      ]
+     }
+    ],
+    "collapsed": true
+   },
+   "items": [
+    {
+     "id": "A1",
+     "title": "Orders with customer names",
+     "level": "Step",
+     "concept": "JOIN 2 tables",
+     "new": "热身：两张表 JOIN",
+     "q": "Return `order_id`, `customer_name` and `status` for every order.",
+     "qzh": "返回每张订单的 `order_id`、客户名 `customer_name` 和 `status`。客户名在 {{customers}} 表里。",
+     "hint": "FROM orders o JOIN customers c ON c.customer_id = o.customer_id",
+     "answer": "SELECT o.order_id, c.customer_name, o.status\nFROM orders o\nJOIN customers c ON c.customer_id = o.customer_id;"
+    },
+    {
+     "id": "A2",
+     "title": "Orders per customer",
+     "level": "Step",
+     "concept": "JOIN + GROUP BY",
+     "new": "JOIN 之后再 GROUP BY",
+     "q": "Return each `customer_name` and how many orders they placed, as `n_orders`.",
+     "qzh": "返回每个客户的 `customer_name` 和下单数 `n_orders`。",
+     "hint": "在 A1 的 JOIN 上 GROUP BY c.customer_name，COUNT(*)。",
+     "answer": "SELECT c.customer_name, COUNT(*) AS n_orders\nFROM orders o\nJOIN customers c ON c.customer_id = o.customer_id\nGROUP BY c.customer_name;"
+    },
+    {
+     "id": "A3",
+     "title": "Orders per customer, including zero",
+     "level": "Step",
+     "concept": "LEFT JOIN + COUNT(column)",
+     "new": "换成 LEFT JOIN，没下单的客户也显示 0",
+     "q": "Same as A2, but include customers with no orders (they should show 0).",
+     "qzh": "和 A2 一样，但没下过单的客户也要列出来，下单数显示 0。",
+     "hint": "FROM customers c LEFT JOIN orders o …，用 COUNT(o.order_id)：COUNT(列) 不数 NULL，没订单的客户得 0；COUNT(*) 会得 1。",
+     "answer": "SELECT c.customer_name, COUNT(o.order_id) AS n_orders\nFROM customers c\nLEFT JOIN orders o ON o.customer_id = c.customer_id\nGROUP BY c.customer_name;"
+    },
+    {
+     "id": "A4",
+     "title": "Shipped revenue by country",
+     "level": "Step",
+     "concept": "3-table JOIN + WHERE + GROUP BY",
+     "new": "三张表连起来，WHERE 筛状态，按国家汇总金额",
+     "q": "Return each `country` and its Shipped `revenue` (= SUM of qty × unit_price).",
+     "qzh": "返回每个国家的 Shipped 销售额：`country`、`revenue`。金额在 {{order_lines}}，状态在 {{orders}}，国家在 {{customers}}。",
+     "hint": "order_lines → orders → customers 一路 JOIN；WHERE o.status = 'Shipped'；GROUP BY c.country。",
+     "answer": "SELECT c.country, SUM(ol.qty * ol.unit_price) AS revenue\nFROM order_lines ol\nJOIN orders o    ON o.order_id = ol.order_id\nJOIN customers c ON c.customer_id = o.customer_id\nWHERE o.status = 'Shipped'\nGROUP BY c.country;"
+    }
+   ]
+  },
+  {
+   "type": "sql-lab",
+   "db": "db.sql",
+   "case": {
+    "title": "阶梯练习 · Step by step",
+    "story": "Same tables as Case 1. Four ladders: **A** joins + totals (warm-up) → **B** CASE WHEN (SQL's \"if\") → **C** CTEs (WITH … AS) → **D** window functions. Each question adds **one** new thing — the yellow line says what. The last question of each ladder is a Case 1 question.\n\n和 Case 1 用同一套表。四段阶梯：A 连表 + 汇总热身 → B CASE WHEN（SQL 里的 if）→ C CTE（WITH … AS）→ D 窗口函数。每题只比上一题多一样新东西，黄色那行写了新加的是什么。每段最后一题就是 Case 1 的原题。",
+    "tables": [
+     {
+      "name": "customers",
+      "desc": "One row per customer. 每个客户一行",
+      "cols": [
+       [
+        "customer_id",
+        "integer, primary key"
+       ],
+       [
+        "customer_name",
+        "text"
+       ],
+       [
+        "country",
+        "'Singapore', 'Malaysia' or 'Vietnam'"
+       ],
+       [
+        "channel",
+        "'Retail', 'Clinic', 'eCommerce' or 'Distributor'"
+       ]
+      ]
+     },
+     {
+      "name": "orders",
+      "desc": "One row per order (order header). 订单抬头，每张订单一行",
+      "cols": [
+       [
+        "order_id",
+        "integer, primary key"
+       ],
+       [
+        "customer_id",
+        "→ customers.customer_id"
+       ],
+       [
+        "order_date",
+        "date, 'YYYY-MM-DD'"
+       ],
+       [
+        "status",
+        "'Shipped', 'Pending' or 'Cancelled'"
+       ]
+      ]
+     },
+     {
+      "name": "order_lines",
+      "desc": "One row per product on an order. 订单明细，每张订单里的每个产品一行",
+      "cols": [
+       [
+        "order_id",
+        "→ orders.order_id"
+       ],
+       [
+        "line_no",
+        "line number within the order"
+       ],
+       [
+        "sku",
+        "→ products.sku"
+       ],
+       [
+        "qty",
+        "units ordered"
+       ],
+       [
+        "unit_price",
+        "price actually charged per unit"
+       ]
+      ]
+     },
+     {
+      "name": "products",
+      "desc": "Product master. 产品主数据",
+      "cols": [
+       [
+        "sku",
+        "text, primary key"
+       ],
+       [
+        "product_name",
+        "text"
+       ],
+       [
+        "category",
+        "'Blood Pressure', 'Respiratory' or 'Thermometer'"
+       ],
+       [
+        "unit_price",
+        "list price"
+       ]
+      ]
+     }
+    ],
+    "collapsed": true
+   },
+   "items": [
+    {
+     "id": "B1",
+     "title": "Label each order",
+     "level": "Step",
+     "concept": "CASE WHEN",
+     "new": "第一个 CASE WHEN：按条件给每行贴标签",
+     "q": "Return `order_id`, `status` and `label`: 'Done' when Shipped, 'Open' when Pending, otherwise 'Void'.",
+     "qzh": "返回 `order_id`、`status` 和一列 `label`：Shipped 显示 'Done'，Pending 显示 'Open'，其他显示 'Void'。",
+     "hint": "CASE WHEN status = 'Shipped' THEN 'Done' WHEN status = 'Pending' THEN 'Open' ELSE 'Void' END AS label。从上往下判断，碰到第一个成立的就停。SQL Server 也可以用 IIF(条件, 真值, 假值)，但只能二选一。",
+     "answer": "SELECT order_id, status,\n       CASE WHEN status = 'Shipped' THEN 'Done'\n            WHEN status = 'Pending' THEN 'Open'\n            ELSE 'Void' END AS label\nFROM orders;"
+    },
+    {
+     "id": "B2",
+     "title": "Size bucket for each order line",
+     "level": "Step",
+     "concept": "CASE on numbers",
+     "new": "条件从「等于」换成「大于等于」，顺序很重要",
+     "q": "From {{order_lines}}, return `order_id`, `sku`, `qty` and `size`: 'Bulk' when qty ≥ 50, 'Standard' when qty ≥ 20, otherwise 'Small'.",
+     "qzh": "从 {{order_lines}} 返回 `order_id`、`sku`、`qty` 和 `size`：qty ≥ 50 是 'Bulk'，qty ≥ 20 是 'Standard'，其他是 'Small'。",
+     "hint": "大的条件放前面：CASE WHEN qty >= 50 THEN 'Bulk' WHEN qty >= 20 THEN 'Standard' ELSE 'Small' END。如果先写 >= 20，qty = 60 也会被判成 Standard。",
+     "answer": "SELECT order_id, sku, qty,\n       CASE WHEN qty >= 50 THEN 'Bulk'\n            WHEN qty >= 20 THEN 'Standard'\n            ELSE 'Small' END AS size\nFROM order_lines;"
+    },
+    {
+     "id": "B3",
+     "title": "How many lines in each bucket",
+     "level": "Step",
+     "concept": "GROUP BY a CASE",
+     "new": "按 CASE 算出来的标签分组",
+     "q": "Return each `size` bucket from B2 and the number of lines `n_lines`.",
+     "qzh": "按 B2 的 `size` 分组，返回每个档位的行数 `n_lines`。",
+     "hint": "SELECT CASE … END AS size, COUNT(*) AS n_lines FROM order_lines GROUP BY size。SQL Server 不能 GROUP BY 别名，要把整段 CASE 再写一遍。",
+     "answer": "SELECT CASE WHEN qty >= 50 THEN 'Bulk'\n            WHEN qty >= 20 THEN 'Standard'\n            ELSE 'Small' END AS size,\n       COUNT(*) AS n_lines\nFROM order_lines\nGROUP BY size;",
+     "ss": "GROUP BY CASE WHEN qty >= 50 THEN 'Bulk' WHEN qty >= 20 THEN 'Standard' ELSE 'Small' END"
+    },
+    {
+     "id": "B4",
+     "title": "Shipped orders per country",
+     "level": "Step",
+     "concept": "SUM(CASE WHEN …) to count",
+     "new": "CASE 放进 SUM：成立记 1、不成立记 0，加起来就是个数",
+     "q": "For each `country`, return the total number of orders `n_orders` and the number of Shipped orders `n_shipped`.",
+     "qzh": "每个国家：总订单数 `n_orders`，以及其中 Shipped 的订单数 `n_shipped`。",
+     "hint": "orders JOIN customers，GROUP BY c.country；n_shipped = SUM(CASE WHEN o.status = 'Shipped' THEN 1 ELSE 0 END)",
+     "answer": "SELECT c.country,\n       COUNT(*) AS n_orders,\n       SUM(CASE WHEN o.status = 'Shipped' THEN 1 ELSE 0 END) AS n_shipped\nFROM orders o\nJOIN customers c ON c.customer_id = o.customer_id\nGROUP BY c.country;"
+    },
+    {
+     "id": "B5",
+     "title": "Shipped rate per country",
+     "level": "Step",
+     "concept": "Rate from SUM(CASE)",
+     "new": "把 B4 的两个数相除，变成百分比",
+     "q": "For each `country`, return `pct_shipped` = Shipped orders ÷ all orders × 100, rounded to 1 decimal.",
+     "qzh": "每个国家的发货率 `pct_shipped` = Shipped 订单数 ÷ 总订单数 × 100，保留 1 位小数。返回 `country`、`pct_shipped`。",
+     "hint": "ROUND(100.0 * SUM(CASE …) / COUNT(*), 1)。用 100.0 不用 100，避免整数除法得 0。",
+     "answer": "SELECT c.country,\n       ROUND(100.0 * SUM(CASE WHEN o.status = 'Shipped' THEN 1 ELSE 0 END) / COUNT(*), 1) AS pct_shipped\nFROM orders o\nJOIN customers c ON c.customer_id = o.customer_id\nGROUP BY c.country;"
+    },
+    {
+     "id": "B6",
+     "title": "Shipped revenue per month",
+     "level": "Step",
+     "concept": "Date function + GROUP BY month",
+     "new": "日期函数：按月份汇总金额",
+     "q": "Return each `month` ('YYYY-MM') and its Shipped `revenue`, oldest month first.",
+     "qzh": "每个月的 Shipped 销售额：返回 `month`（'YYYY-MM'）、`revenue`，按月份从早到晚。",
+     "hint": "SQLite：strftime('%Y-%m', o.order_date)；SQL Server：FORMAT(o.order_date, 'yyyy-MM')。GROUP BY 同一个表达式，ORDER BY month。",
+     "answer": "SELECT strftime('%Y-%m', o.order_date) AS month,\n       SUM(ol.qty * ol.unit_price) AS revenue\nFROM order_lines ol\nJOIN orders o ON o.order_id = ol.order_id\nWHERE o.status = 'Shipped'\nGROUP BY strftime('%Y-%m', o.order_date)\nORDER BY month;",
+     "ordered": true
+    },
+    {
+     "id": "B7",
+     "title": "Monthly revenue: total and Singapore",
+     "level": "Step",
+     "concept": "SUM(CASE WHEN …) with amounts",
+     "new": "CASE 里的 1 换成金额：只加新加坡客户的金额",
+     "q": "For each `month` (Shipped only), return `total` revenue and `singapore` revenue (Singapore customers only). Oldest month first.",
+     "qzh": "只算 Shipped 订单，每个月返回总销售额 `total` 和新加坡客户的销售额 `singapore`，按月份从早到晚。",
+     "hint": "B6 再 JOIN customers；singapore = SUM(CASE WHEN c.country = 'Singapore' THEN ol.qty * ol.unit_price ELSE 0 END)",
+     "answer": "SELECT strftime('%Y-%m', o.order_date) AS month,\n       SUM(ol.qty * ol.unit_price) AS total,\n       SUM(CASE WHEN c.country = 'Singapore' THEN ol.qty * ol.unit_price ELSE 0 END) AS singapore\nFROM order_lines ol\nJOIN orders o    ON o.order_id = ol.order_id\nJOIN customers c ON c.customer_id = o.customer_id\nWHERE o.status = 'Shipped'\nGROUP BY strftime('%Y-%m', o.order_date)\nORDER BY month;",
+     "ordered": true
+    },
+    {
+     "id": "B8",
+     "title": "Monthly revenue by country",
+     "level": "Step",
+     "concept": "Pivot (= Case 1.6)",
+     "new": "三个国家各一列（就是 Case 1.6）",
+     "q": "For each `month` (Shipped only), return `singapore`, `malaysia` and `vietnam` revenue. Oldest month first.",
+     "qzh": "只算 Shipped 订单，每个月一行、每个国家一列：返回 `month`、`singapore`、`malaysia`、`vietnam`，按月份从早到晚。",
+     "hint": "B7 的 singapore 那一列照抄两遍，换国家名；total 那列删掉。",
+     "answer": "SELECT strftime('%Y-%m', o.order_date) AS month,\n       SUM(CASE WHEN c.country = 'Singapore' THEN ol.qty * ol.unit_price ELSE 0 END) AS singapore,\n       SUM(CASE WHEN c.country = 'Malaysia'  THEN ol.qty * ol.unit_price ELSE 0 END) AS malaysia,\n       SUM(CASE WHEN c.country = 'Vietnam'   THEN ol.qty * ol.unit_price ELSE 0 END) AS vietnam\nFROM order_lines ol\nJOIN orders o    ON o.order_id = ol.order_id\nJOIN customers c ON c.customer_id = o.customer_id\nWHERE o.status = 'Shipped'\nGROUP BY strftime('%Y-%m', o.order_date)\nORDER BY month;",
+     "ordered": true
+    }
+   ]
+  },
+  {
+   "type": "keywords",
+   "items": [
+    [
+     "条件表达式",
+     "CASE WHEN",
+     "SQL 里的 if：CASE WHEN 条件 THEN 值 … ELSE 值 END"
+    ],
+    [
+     "条件汇总",
+     "conditional aggregation",
+     "SUM(CASE WHEN … THEN 1 ELSE 0 END) 计数；THEN 金额 就是条件求和"
+    ],
+    [
+     "行转列",
+     "pivot",
+     "每个类别一个 SUM(CASE …) 列"
+    ]
+   ]
+  }
+ ],
+ "references": [
+  {
+   "title": "SQLite 官方文档：SQL 语法",
+   "url": "https://www.sqlite.org/lang.html",
+   "note": "本课练习用的 SQLite 写法"
+  },
+  {
+   "title": "LeetCode：SQL 50 题学习计划",
+   "url": "https://leetcode.com/studyplan/top-sql-50/",
+   "note": "做完本课后接着刷；可以选 MS SQL Server 写法"
+  }
+ ],
+ "quiz": {
+  "questions": [
+   {
+    "q": "`CASE WHEN qty >= 20 THEN 'Standard' WHEN qty >= 50 THEN 'Bulk' ELSE 'Small' END`，qty = 80 时返回：",
+    "options": [
+     "'Bulk'",
+     "'Standard'",
+     "'Small'",
+     "NULL"
+    ],
+    "answer": 1,
+    "explain": "CASE 从上往下判断，命中第一个就停。80 先满足 >= 20，所以是 Standard；范围要从严到宽写（先 >= 50）。"
+   },
+   {
+    "q": "B3 里写 `GROUP BY size`（SELECT 里的别名），哪种数据库会报错？",
+    "options": [
+     "SQLite",
+     "MySQL",
+     "SQL Server",
+     "PostgreSQL"
+    ],
+    "answer": 2,
+    "explain": "SQL Server 和 Oracle 按标准执行顺序，GROUP BY 时别名还不存在，要把整段 CASE 再写一遍，或者先放进 CTE。"
+   }
+  ]
+ }
+}

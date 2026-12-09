@@ -1,0 +1,395 @@
+{
+ "id": "0",
+ "title": "Step by step 阶梯练习",
+ "story": "Same tables as Case 1. Four ladders: <b>A</b> joins + totals (warm-up) → <b>B</b> CASE WHEN (SQL's \"if\") → <b>C</b> CTEs (WITH … AS) → <b>D</b> window functions. Each question adds <b>one</b> new thing — the yellow line says what. The last question of each ladder is a Case 1 question.<br><br>和 Case 1 用同一套表。四段阶梯：A 连表 + 汇总热身 → B CASE WHEN（SQL 里的 if）→ C CTE（WITH … AS）→ D 窗口函数。每题只比上一题多一样新东西，黄色那行写了新加的是什么。每段最后一题就是 Case 1 的原题。",
+ "tables": [
+  {
+   "name": "customers",
+   "desc": "One row per customer.",
+   "cols": [
+    [
+     "customer_id",
+     "integer, primary key"
+    ],
+    [
+     "customer_name",
+     "text"
+    ],
+    [
+     "country",
+     "'Singapore', 'Malaysia' or 'Vietnam'"
+    ],
+    [
+     "channel",
+     "'Retail', 'Clinic', 'eCommerce' or 'Distributor'"
+    ]
+   ]
+  },
+  {
+   "name": "orders",
+   "desc": "One row per order (order header).",
+   "cols": [
+    [
+     "order_id",
+     "integer, primary key"
+    ],
+    [
+     "customer_id",
+     "→ customers.customer_id"
+    ],
+    [
+     "order_date",
+     "date, 'YYYY-MM-DD'"
+    ],
+    [
+     "status",
+     "'Shipped', 'Pending' or 'Cancelled'"
+    ]
+   ]
+  },
+  {
+   "name": "order_lines",
+   "desc": "One row per product on an order.",
+   "cols": [
+    [
+     "order_id",
+     "→ orders.order_id"
+    ],
+    [
+     "line_no",
+     "line number within the order"
+    ],
+    [
+     "sku",
+     "→ products.sku"
+    ],
+    [
+     "qty",
+     "units ordered"
+    ],
+    [
+     "unit_price",
+     "price actually charged per unit"
+    ]
+   ]
+  },
+  {
+   "name": "products",
+   "desc": "Product master.",
+   "cols": [
+    [
+     "sku",
+     "text, primary key"
+    ],
+    [
+     "product_name",
+     "text"
+    ],
+    [
+     "category",
+     "'Blood Pressure', 'Respiratory' or 'Thermometer'"
+    ],
+    [
+     "unit_price",
+     "list price"
+    ]
+   ]
+  }
+ ],
+ "qs": [
+  {
+   "id": "A1",
+   "level": "Step",
+   "concept": "JOIN 2 tables",
+   "new": "热身：两张表 JOIN",
+   "title": "Orders with customer names",
+   "q": "Return `order_id`, `customer_name` and `status` for every order.",
+   "qzh": "返回每张订单的 `order_id`、客户名 `customer_name` 和 `status`。客户名在 {{customers}} 表里。",
+   "hint": "FROM orders o JOIN customers c ON c.customer_id = o.customer_id",
+   "answer": "SELECT o.order_id, c.customer_name, o.status\nFROM orders o\nJOIN customers c ON c.customer_id = o.customer_id;"
+  },
+  {
+   "id": "A2",
+   "level": "Step",
+   "concept": "JOIN + GROUP BY",
+   "new": "JOIN 之后再 GROUP BY",
+   "title": "Orders per customer",
+   "q": "Return each `customer_name` and how many orders they placed, as `n_orders`.",
+   "qzh": "返回每个客户的 `customer_name` 和下单数 `n_orders`。",
+   "hint": "在 A1 的 JOIN 上 GROUP BY c.customer_name，COUNT(*)。",
+   "answer": "SELECT c.customer_name, COUNT(*) AS n_orders\nFROM orders o\nJOIN customers c ON c.customer_id = o.customer_id\nGROUP BY c.customer_name;"
+  },
+  {
+   "id": "A3",
+   "level": "Step",
+   "concept": "LEFT JOIN + COUNT(column)",
+   "new": "换成 LEFT JOIN，没下单的客户也显示 0",
+   "title": "Orders per customer, including zero",
+   "q": "Same as A2, but include customers with no orders (they should show 0).",
+   "qzh": "和 A2 一样，但没下过单的客户也要列出来，下单数显示 0。",
+   "hint": "FROM customers c LEFT JOIN orders o …，用 COUNT(o.order_id)：COUNT(列) 不数 NULL，没订单的客户得 0；COUNT(*) 会得 1。",
+   "answer": "SELECT c.customer_name, COUNT(o.order_id) AS n_orders\nFROM customers c\nLEFT JOIN orders o ON o.customer_id = c.customer_id\nGROUP BY c.customer_name;"
+  },
+  {
+   "id": "A4",
+   "level": "Step",
+   "concept": "3-table JOIN + WHERE + GROUP BY",
+   "new": "三张表连起来，WHERE 筛状态，按国家汇总金额",
+   "title": "Shipped revenue by country",
+   "q": "Return each `country` and its Shipped `revenue` (= SUM of qty × unit_price).",
+   "qzh": "返回每个国家的 Shipped 销售额：`country`、`revenue`。金额在 {{order_lines}}，状态在 {{orders}}，国家在 {{customers}}。",
+   "hint": "order_lines → orders → customers 一路 JOIN；WHERE o.status = 'Shipped'；GROUP BY c.country。",
+   "answer": "SELECT c.country, SUM(ol.qty * ol.unit_price) AS revenue\nFROM order_lines ol\nJOIN orders o    ON o.order_id = ol.order_id\nJOIN customers c ON c.customer_id = o.customer_id\nWHERE o.status = 'Shipped'\nGROUP BY c.country;"
+  },
+  {
+   "id": "B1",
+   "level": "Step",
+   "concept": "CASE WHEN",
+   "new": "第一个 CASE WHEN：按条件给每行贴标签",
+   "title": "Label each order",
+   "q": "Return `order_id`, `status` and `label`: 'Done' when Shipped, 'Open' when Pending, otherwise 'Void'.",
+   "qzh": "返回 `order_id`、`status` 和一列 `label`：Shipped 显示 'Done'，Pending 显示 'Open'，其他显示 'Void'。",
+   "hint": "CASE WHEN status = 'Shipped' THEN 'Done' WHEN status = 'Pending' THEN 'Open' ELSE 'Void' END AS label。从上往下判断，碰到第一个成立的就停。SQL Server 也可以用 IIF(条件, 真值, 假值)，但只能二选一。",
+   "answer": "SELECT order_id, status,\n       CASE WHEN status = 'Shipped' THEN 'Done'\n            WHEN status = 'Pending' THEN 'Open'\n            ELSE 'Void' END AS label\nFROM orders;"
+  },
+  {
+   "id": "B2",
+   "level": "Step",
+   "concept": "CASE on numbers",
+   "new": "条件从「等于」换成「大于等于」，顺序很重要",
+   "title": "Size bucket for each order line",
+   "q": "From {{order_lines}}, return `order_id`, `sku`, `qty` and `size`: 'Bulk' when qty ≥ 50, 'Standard' when qty ≥ 20, otherwise 'Small'.",
+   "qzh": "从 {{order_lines}} 返回 `order_id`、`sku`、`qty` 和 `size`：qty ≥ 50 是 'Bulk'，qty ≥ 20 是 'Standard'，其他是 'Small'。",
+   "hint": "大的条件放前面：CASE WHEN qty >= 50 THEN 'Bulk' WHEN qty >= 20 THEN 'Standard' ELSE 'Small' END。如果先写 >= 20，qty = 60 也会被判成 Standard。",
+   "answer": "SELECT order_id, sku, qty,\n       CASE WHEN qty >= 50 THEN 'Bulk'\n            WHEN qty >= 20 THEN 'Standard'\n            ELSE 'Small' END AS size\nFROM order_lines;"
+  },
+  {
+   "id": "B3",
+   "level": "Step",
+   "concept": "GROUP BY a CASE",
+   "new": "按 CASE 算出来的标签分组",
+   "title": "How many lines in each bucket",
+   "q": "Return each `size` bucket from B2 and the number of lines `n_lines`.",
+   "qzh": "按 B2 的 `size` 分组，返回每个档位的行数 `n_lines`。",
+   "hint": "SELECT CASE … END AS size, COUNT(*) AS n_lines FROM order_lines GROUP BY size。SQL Server 不能 GROUP BY 别名，要把整段 CASE 再写一遍。",
+   "answer": "SELECT CASE WHEN qty >= 50 THEN 'Bulk'\n            WHEN qty >= 20 THEN 'Standard'\n            ELSE 'Small' END AS size,\n       COUNT(*) AS n_lines\nFROM order_lines\nGROUP BY size;",
+   "ss": "GROUP BY CASE WHEN qty >= 50 THEN 'Bulk' WHEN qty >= 20 THEN 'Standard' ELSE 'Small' END"
+  },
+  {
+   "id": "B4",
+   "level": "Step",
+   "concept": "SUM(CASE WHEN …) to count",
+   "new": "CASE 放进 SUM：成立记 1、不成立记 0，加起来就是个数",
+   "title": "Shipped orders per country",
+   "q": "For each `country`, return the total number of orders `n_orders` and the number of Shipped orders `n_shipped`.",
+   "qzh": "每个国家：总订单数 `n_orders`，以及其中 Shipped 的订单数 `n_shipped`。",
+   "hint": "orders JOIN customers，GROUP BY c.country；n_shipped = SUM(CASE WHEN o.status = 'Shipped' THEN 1 ELSE 0 END)",
+   "answer": "SELECT c.country,\n       COUNT(*) AS n_orders,\n       SUM(CASE WHEN o.status = 'Shipped' THEN 1 ELSE 0 END) AS n_shipped\nFROM orders o\nJOIN customers c ON c.customer_id = o.customer_id\nGROUP BY c.country;"
+  },
+  {
+   "id": "B5",
+   "level": "Step",
+   "concept": "Rate from SUM(CASE)",
+   "new": "把 B4 的两个数相除，变成百分比",
+   "title": "Shipped rate per country",
+   "q": "For each `country`, return `pct_shipped` = Shipped orders ÷ all orders × 100, rounded to 1 decimal.",
+   "qzh": "每个国家的发货率 `pct_shipped` = Shipped 订单数 ÷ 总订单数 × 100，保留 1 位小数。返回 `country`、`pct_shipped`。",
+   "hint": "ROUND(100.0 * SUM(CASE …) / COUNT(*), 1)。用 100.0 不用 100，避免整数除法得 0。",
+   "answer": "SELECT c.country,\n       ROUND(100.0 * SUM(CASE WHEN o.status = 'Shipped' THEN 1 ELSE 0 END) / COUNT(*), 1) AS pct_shipped\nFROM orders o\nJOIN customers c ON c.customer_id = o.customer_id\nGROUP BY c.country;"
+  },
+  {
+   "id": "B6",
+   "level": "Step",
+   "concept": "Date function + GROUP BY month",
+   "new": "日期函数：按月份汇总金额",
+   "title": "Shipped revenue per month",
+   "q": "Return each `month` ('YYYY-MM') and its Shipped `revenue`, oldest month first.",
+   "qzh": "每个月的 Shipped 销售额：返回 `month`（'YYYY-MM'）、`revenue`，按月份从早到晚。",
+   "hint": "SQLite：strftime('%Y-%m', o.order_date)；SQL Server：FORMAT(o.order_date, 'yyyy-MM')。GROUP BY 同一个表达式，ORDER BY month。",
+   "answer": "SELECT strftime('%Y-%m', o.order_date) AS month,\n       SUM(ol.qty * ol.unit_price) AS revenue\nFROM order_lines ol\nJOIN orders o ON o.order_id = ol.order_id\nWHERE o.status = 'Shipped'\nGROUP BY strftime('%Y-%m', o.order_date)\nORDER BY month;",
+   "ordered": true
+  },
+  {
+   "id": "B7",
+   "level": "Step",
+   "concept": "SUM(CASE WHEN …) with amounts",
+   "new": "CASE 里的 1 换成金额：只加新加坡客户的金额",
+   "title": "Monthly revenue: total and Singapore",
+   "q": "For each `month` (Shipped only), return `total` revenue and `singapore` revenue (Singapore customers only). Oldest month first.",
+   "qzh": "只算 Shipped 订单，每个月返回总销售额 `total` 和新加坡客户的销售额 `singapore`，按月份从早到晚。",
+   "hint": "B6 再 JOIN customers；singapore = SUM(CASE WHEN c.country = 'Singapore' THEN ol.qty * ol.unit_price ELSE 0 END)",
+   "answer": "SELECT strftime('%Y-%m', o.order_date) AS month,\n       SUM(ol.qty * ol.unit_price) AS total,\n       SUM(CASE WHEN c.country = 'Singapore' THEN ol.qty * ol.unit_price ELSE 0 END) AS singapore\nFROM order_lines ol\nJOIN orders o    ON o.order_id = ol.order_id\nJOIN customers c ON c.customer_id = o.customer_id\nWHERE o.status = 'Shipped'\nGROUP BY strftime('%Y-%m', o.order_date)\nORDER BY month;",
+   "ordered": true
+  },
+  {
+   "id": "B8",
+   "level": "Step",
+   "concept": "Pivot (= Case 1.6)",
+   "new": "三个国家各一列（就是 Case 1.6）",
+   "title": "Monthly revenue by country",
+   "q": "For each `month` (Shipped only), return `singapore`, `malaysia` and `vietnam` revenue. Oldest month first.",
+   "qzh": "只算 Shipped 订单，每个月一行、每个国家一列：返回 `month`、`singapore`、`malaysia`、`vietnam`，按月份从早到晚。",
+   "hint": "B7 的 singapore 那一列照抄两遍，换国家名；total 那列删掉。",
+   "answer": "SELECT strftime('%Y-%m', o.order_date) AS month,\n       SUM(CASE WHEN c.country = 'Singapore' THEN ol.qty * ol.unit_price ELSE 0 END) AS singapore,\n       SUM(CASE WHEN c.country = 'Malaysia'  THEN ol.qty * ol.unit_price ELSE 0 END) AS malaysia,\n       SUM(CASE WHEN c.country = 'Vietnam'   THEN ol.qty * ol.unit_price ELSE 0 END) AS vietnam\nFROM order_lines ol\nJOIN orders o    ON o.order_id = ol.order_id\nJOIN customers c ON c.customer_id = o.customer_id\nWHERE o.status = 'Shipped'\nGROUP BY strftime('%Y-%m', o.order_date)\nORDER BY month;",
+   "ordered": true
+  },
+  {
+   "id": "C1",
+   "level": "Step",
+   "concept": "CTE (WITH … AS)",
+   "new": "第一个 CTE：先算每单金额、起名字，再从它里面筛",
+   "title": "Big orders, using a CTE",
+   "q": "Write a CTE `order_totals` that returns each `order_id` and its `order_value` (SUM of qty × unit_price). Then select from it the orders with `order_value` > 5000.",
+   "qzh": "写一个 CTE，名字叫 `order_totals`，算出每张订单的 `order_id` 和金额 `order_value`。再从它里面选出金额大于 5000 的订单。",
+   "hint": "WITH order_totals AS ( SELECT order_id, SUM(qty * unit_price) AS order_value FROM order_lines GROUP BY order_id ) SELECT order_id, order_value FROM order_totals WHERE order_value > 5000;",
+   "answer": "WITH order_totals AS (\n  SELECT order_id, SUM(qty * unit_price) AS order_value\n  FROM order_lines\n  GROUP BY order_id\n)\nSELECT order_id, order_value\nFROM order_totals\nWHERE order_value > 5000;"
+  },
+  {
+   "id": "C2",
+   "level": "Step",
+   "concept": "Aggregate over a CTE",
+   "new": "对 CTE 的结果再求平均",
+   "title": "Average order value",
+   "q": "Using the same CTE, return the average order value as `avg_value`.",
+   "qzh": "用同一个 CTE，算出所有订单金额的平均值 `avg_value`。",
+   "hint": "WITH … SELECT AVG(order_value) AS avg_value FROM order_totals;（不是 AVG(qty * unit_price)，那是每行明细的平均。）",
+   "answer": "WITH order_totals AS (\n  SELECT order_id, SUM(qty * unit_price) AS order_value\n  FROM order_lines\n  GROUP BY order_id\n)\nSELECT AVG(order_value) AS avg_value\nFROM order_totals;"
+  },
+  {
+   "id": "C3",
+   "level": "Step",
+   "concept": "Compare to a subquery (= Case 1.5)",
+   "new": "把 C1 的 5000 换成 C2 算出来的平均值（就是 Case 1.5）",
+   "title": "Orders above average value",
+   "q": "Return `order_id` and `order_value` for orders above the average order value.",
+   "qzh": "返回金额高于平均订单金额的订单：`order_id`、`order_value`。",
+   "hint": "C1 的 WHERE order_value > 5000，把 5000 换成 (SELECT AVG(order_value) FROM order_totals)。",
+   "answer": "WITH order_totals AS (\n  SELECT order_id, SUM(qty * unit_price) AS order_value\n  FROM order_lines\n  GROUP BY order_id\n)\nSELECT order_id, order_value\nFROM order_totals\nWHERE order_value > (SELECT AVG(order_value) FROM order_totals);"
+  },
+  {
+   "id": "C4",
+   "level": "Step",
+   "concept": "CTE + CASE",
+   "new": "CTE 和 B 段的 CASE 合起来：每单标出高于还是低于平均",
+   "title": "Label each order vs average",
+   "q": "Return `order_id`, `order_value` and `band`: 'Above avg' when the order value is above the average order value, otherwise 'Below avg'.",
+   "qzh": "返回 `order_id`、`order_value` 和 `band`：金额高于平均值的是 'Above avg'，其他是 'Below avg'。",
+   "hint": "在 C3 的基础上去掉 WHERE，改成在 SELECT 里写 CASE WHEN order_value > (SELECT AVG(order_value) FROM order_totals) THEN 'Above avg' ELSE 'Below avg' END AS band。",
+   "answer": "WITH order_totals AS (\n  SELECT order_id, SUM(qty * unit_price) AS order_value\n  FROM order_lines\n  GROUP BY order_id\n)\nSELECT order_id, order_value,\n       CASE WHEN order_value > (SELECT AVG(order_value) FROM order_totals)\n            THEN 'Above avg' ELSE 'Below avg' END AS band\nFROM order_totals;"
+  },
+  {
+   "id": "C5",
+   "level": "Step",
+   "concept": "CTE + JOIN",
+   "new": "把 CTE 当成一张表，再 JOIN 别的表补信息",
+   "title": "Big orders with customer names",
+   "q": "For orders with `order_value` > 5000, return `order_id`, `customer_name` and `order_value`.",
+   "qzh": "对金额大于 5000 的订单，返回 `order_id`、客户名 `customer_name` 和 `order_value`。",
+   "hint": "WITH order_totals AS (…) SELECT t.order_id, c.customer_name, t.order_value FROM order_totals t JOIN orders o ON o.order_id = t.order_id JOIN customers c ON c.customer_id = o.customer_id WHERE t.order_value > 5000;",
+   "answer": "WITH order_totals AS (\n  SELECT order_id, SUM(qty * unit_price) AS order_value\n  FROM order_lines\n  GROUP BY order_id\n)\nSELECT t.order_id, c.customer_name, t.order_value\nFROM order_totals t\nJOIN orders o    ON o.order_id = t.order_id\nJOIN customers c ON c.customer_id = o.customer_id\nWHERE t.order_value > 5000;"
+  },
+  {
+   "id": "C6",
+   "level": "Step",
+   "concept": "Two CTEs, the second uses the first",
+   "new": "写两个 CTE，第二个用第一个的结果",
+   "title": "Customers above average customer revenue",
+   "q": "CTE 1 `cust_rev`: each customer's non-cancelled revenue (`customer_name`, `revenue`). CTE 2 `avg_rev`: the average of those revenues (`avg_revenue`). Return `customer_name` and `revenue` for customers above that average.",
+   "qzh": "第 1 个 CTE `cust_rev`：每个客户非 Cancelled 订单的销售额（`customer_name`、`revenue`）。第 2 个 CTE `avg_rev`：这些销售额的平均值 `avg_revenue`。最后返回销售额高于平均值的客户：`customer_name`、`revenue`。",
+   "hint": "两个 CTE 用逗号隔开：WITH cust_rev AS (…), avg_rev AS (SELECT AVG(revenue) AS avg_revenue FROM cust_rev) SELECT … FROM cust_rev CROSS JOIN avg_rev WHERE revenue > avg_revenue;（avg_rev 只有一行，CROSS JOIN 把它附到每一行上。）",
+   "answer": "WITH cust_rev AS (\n  SELECT c.customer_name, SUM(ol.qty * ol.unit_price) AS revenue\n  FROM customers c\n  JOIN orders o       ON o.customer_id = c.customer_id\n  JOIN order_lines ol ON ol.order_id  = o.order_id\n  WHERE o.status <> 'Cancelled'\n  GROUP BY c.customer_name\n),\navg_rev AS (\n  SELECT AVG(revenue) AS avg_revenue FROM cust_rev\n)\nSELECT customer_name, revenue\nFROM cust_rev\nCROSS JOIN avg_rev\nWHERE revenue > avg_revenue;"
+  },
+  {
+   "id": "C7",
+   "level": "Step",
+   "concept": "Two CTEs joined together",
+   "new": "两个互不相关的 CTE，各自汇总后再 JOIN",
+   "title": "Stock and sales per SKU",
+   "q": "CTE `stock`: total `on_hand` per `sku` from {{inventory}}. CTE `sales`: total `qty` sold per `sku` (non-cancelled orders). Return `sku`, `total_on_hand`, `total_sold`.",
+   "qzh": "CTE `stock`：{{inventory}} 里每个 `sku` 的总库存。CTE `sales`：每个 `sku` 在非 Cancelled 订单里的总销量。最后按 sku 连起来，返回 `sku`、`total_on_hand`、`total_sold`。",
+   "hint": "两边要先各自 GROUP BY sku 变成一 SKU 一行，再 JOIN。直接把 inventory 和 order_lines 连起来求和，数字会被放大（每个 SKU 有 3 个仓库）。",
+   "answer": "WITH stock AS (\n  SELECT sku, SUM(on_hand) AS total_on_hand\n  FROM inventory\n  GROUP BY sku\n),\nsales AS (\n  SELECT ol.sku, SUM(ol.qty) AS total_sold\n  FROM order_lines ol\n  JOIN orders o ON o.order_id = ol.order_id\n  WHERE o.status <> 'Cancelled'\n  GROUP BY ol.sku\n)\nSELECT st.sku, st.total_on_hand, sa.total_sold\nFROM stock st\nJOIN sales sa ON sa.sku = st.sku;"
+  },
+  {
+   "id": "C8",
+   "level": "Step",
+   "concept": "Calculation on joined CTEs (≈ Case 2.6)",
+   "new": "在 C7 的结果上算一个比率：库存够卖几个月",
+   "title": "Months of stock cover",
+   "q": "Add `months_cover` = total_on_hand ÷ (total_sold ÷ 6), rounded to 1 decimal (6 months of sales). Return `sku`, `total_on_hand`, `total_sold`, `months_cover`, lowest cover first.",
+   "qzh": "在 C7 上加一列 `months_cover` = 总库存 ÷（总销量 ÷ 6），保留 1 位小数（销量是 6 个月的）。返回 `sku`、`total_on_hand`、`total_sold`、`months_cover`，覆盖月数从低到高。",
+   "hint": "ROUND(st.total_on_hand / (sa.total_sold / 6.0), 1) AS months_cover，再 ORDER BY months_cover。用 6.0 避免整数除法。",
+   "answer": "WITH stock AS (\n  SELECT sku, SUM(on_hand) AS total_on_hand\n  FROM inventory\n  GROUP BY sku\n),\nsales AS (\n  SELECT ol.sku, SUM(ol.qty) AS total_sold\n  FROM order_lines ol\n  JOIN orders o ON o.order_id = ol.order_id\n  WHERE o.status <> 'Cancelled'\n  GROUP BY ol.sku\n)\nSELECT st.sku, st.total_on_hand, sa.total_sold,\n       ROUND(st.total_on_hand / (sa.total_sold / 6.0), 1) AS months_cover\nFROM stock st\nJOIN sales sa ON sa.sku = st.sku\nORDER BY months_cover;",
+   "ordered": true
+  },
+  {
+   "id": "D1",
+   "level": "Step",
+   "concept": "ROW_NUMBER() OVER (ORDER BY)",
+   "new": "第一个窗口函数：给每行编号，行数不变",
+   "title": "Number products by price",
+   "q": "Return `sku`, `unit_price` and `rn`: 1 for the most expensive product, 2 for the next, and so on.",
+   "qzh": "返回 `sku`、`unit_price` 和编号 `rn`：最贵的是 1，第二贵的是 2，依次往下。",
+   "hint": "ROW_NUMBER() OVER (ORDER BY unit_price DESC) AS rn",
+   "answer": "SELECT sku, unit_price,\n       ROW_NUMBER() OVER (ORDER BY unit_price DESC) AS rn\nFROM products;"
+  },
+  {
+   "id": "D2",
+   "level": "Step",
+   "concept": "PARTITION BY",
+   "new": "加 PARTITION BY：每个类别各自从 1 编号",
+   "title": "Number products by price within category",
+   "q": "Return `category`, `sku`, `unit_price` and `rn`, where numbering restarts at 1 in each category (most expensive = 1).",
+   "qzh": "返回 `category`、`sku`、`unit_price` 和 `rn`，每个类别里各自从 1 开始编号（最贵的是 1）。",
+   "hint": "ROW_NUMBER() OVER (PARTITION BY category ORDER BY unit_price DESC)",
+   "answer": "SELECT category, sku, unit_price,\n       ROW_NUMBER() OVER (PARTITION BY category ORDER BY unit_price DESC) AS rn\nFROM products;"
+  },
+  {
+   "id": "D3",
+   "level": "Step",
+   "concept": "CTE + WHERE rn = 1",
+   "new": "把 D2 放进 CTE，外面筛 rn = 1",
+   "title": "Most expensive product per category",
+   "q": "Return `category`, `sku` and `unit_price` of the most expensive product in each category.",
+   "qzh": "返回每个类别里最贵的那个产品：`category`、`sku`、`unit_price`。",
+   "hint": "窗口函数不能写在 WHERE 里：WITH r AS ( D2 的查询 ) SELECT category, sku, unit_price FROM r WHERE rn = 1;",
+   "answer": "WITH r AS (\n  SELECT category, sku, unit_price,\n         ROW_NUMBER() OVER (PARTITION BY category ORDER BY unit_price DESC) AS rn\n  FROM products\n)\nSELECT category, sku, unit_price\nFROM r\nWHERE rn = 1;"
+  },
+  {
+   "id": "D4",
+   "level": "Step",
+   "concept": "SUM() OVER (ORDER BY) (= Case 1.7)",
+   "new": "B6 放进 CTE，加一列累计值（就是 Case 1.7）",
+   "title": "Running total of monthly revenue",
+   "q": "Return `month`, `revenue` (Shipped) and `running_total`, oldest month first.",
+   "qzh": "每月 Shipped 销售额，再加一列累计值：返回 `month`、`revenue`、`running_total`，按月份从早到晚。",
+   "hint": "WITH monthly AS ( B6 的查询，去掉 ORDER BY ) SELECT month, revenue, SUM(revenue) OVER (ORDER BY month) AS running_total FROM monthly ORDER BY month;",
+   "answer": "WITH monthly AS (\n  SELECT strftime('%Y-%m', o.order_date) AS month,\n         SUM(ol.qty * ol.unit_price) AS revenue\n  FROM order_lines ol\n  JOIN orders o ON o.order_id = ol.order_id\n  WHERE o.status = 'Shipped'\n  GROUP BY strftime('%Y-%m', o.order_date)\n)\nSELECT month, revenue,\n       SUM(revenue) OVER (ORDER BY month) AS running_total\nFROM monthly\nORDER BY month;",
+   "ordered": true
+  },
+  {
+   "id": "D5",
+   "level": "Step",
+   "concept": "LAG()",
+   "new": "累计值换成 LAG：取上个月的值",
+   "title": "Previous month's revenue",
+   "q": "Return `month`, `revenue` and `prev_revenue` (last month's revenue; NULL for the first month), oldest first.",
+   "qzh": "返回 `month`、`revenue` 和上个月的销售额 `prev_revenue`（第一个月是 NULL），按月份从早到晚。",
+   "hint": "把 D4 的 SUM(revenue) OVER (ORDER BY month) 换成 LAG(revenue) OVER (ORDER BY month)。",
+   "answer": "WITH monthly AS (\n  SELECT strftime('%Y-%m', o.order_date) AS month,\n         SUM(ol.qty * ol.unit_price) AS revenue\n  FROM order_lines ol\n  JOIN orders o ON o.order_id = ol.order_id\n  WHERE o.status = 'Shipped'\n  GROUP BY strftime('%Y-%m', o.order_date)\n)\nSELECT month, revenue,\n       LAG(revenue) OVER (ORDER BY month) AS prev_revenue\nFROM monthly\nORDER BY month;",
+   "ordered": true
+  },
+  {
+   "id": "D6",
+   "level": "Step",
+   "concept": "Growth % (= Case 1.8)",
+   "new": "用 revenue 和 prev_revenue 算增长率（就是 Case 1.8）",
+   "title": "Month-over-month growth",
+   "q": "Add `pct_change` = (revenue − prev_revenue) ÷ prev_revenue × 100, rounded to 1 decimal. Return `month`, `revenue`, `prev_revenue`, `pct_change`.",
+   "qzh": "在 D5 上加一列增长率 `pct_change` =（revenue − prev_revenue）÷ prev_revenue × 100，保留 1 位小数。",
+   "hint": "ROUND(100.0 * (revenue - LAG(revenue) OVER (ORDER BY month)) / LAG(revenue) OVER (ORDER BY month), 1)",
+   "answer": "WITH monthly AS (\n  SELECT strftime('%Y-%m', o.order_date) AS month,\n         SUM(ol.qty * ol.unit_price) AS revenue\n  FROM order_lines ol\n  JOIN orders o ON o.order_id = ol.order_id\n  WHERE o.status = 'Shipped'\n  GROUP BY strftime('%Y-%m', o.order_date)\n)\nSELECT month, revenue,\n       LAG(revenue) OVER (ORDER BY month) AS prev_revenue,\n       ROUND(100.0 * (revenue - LAG(revenue) OVER (ORDER BY month))\n             / LAG(revenue) OVER (ORDER BY month), 1) AS pct_change\nFROM monthly\nORDER BY month;",
+   "ordered": true
+  }
+ ]
+}

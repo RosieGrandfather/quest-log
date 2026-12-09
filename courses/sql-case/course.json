@@ -29,6 +29,30 @@
       "direct": true
     },
     {
+      "id": "l1",
+      "title": "阶梯练习（一）：连表热身 + CASE WHEN",
+      "en": "Step-by-step I: Joins Warm-up & CASE WHEN",
+      "minutes": 45,
+      "file": "l1.json",
+      "direct": true
+    },
+    {
+      "id": "l2",
+      "title": "阶梯练习（二）：CTE（WITH … AS）",
+      "en": "Step-by-step II: CTEs (WITH … AS)",
+      "minutes": 40,
+      "file": "l2.json",
+      "direct": true
+    },
+    {
+      "id": "l3",
+      "title": "阶梯练习（三）：窗口函数",
+      "en": "Step-by-step III: Window Functions",
+      "minutes": 35,
+      "file": "l3.json",
+      "direct": true
+    },
+    {
       "id": "u03",
       "title": "Case 1 销售表现（上）：分组、连表、子查询与行转列",
       "en": "Case 1 Sales Performance I: Grouping, Joins, Subqueries & Pivot",

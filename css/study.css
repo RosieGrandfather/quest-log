@@ -472,6 +472,8 @@
 .sl-Easy{color:var(--teal);}.sl-Medium{color:var(--accent);}.sl-Hard{color:var(--danger);}
 .sl-ok{font-size:12.5px;font-weight:700;color:var(--teal);}
 .sl-concept{font-size:12.5px;color:var(--ink-faint);margin-top:2px;}
+.sl-new{font-size:13px;margin-top:6px;padding:4px 8px;border-radius:6px;background:rgba(255,206,0,.22);color:var(--ink);}
+.sl-Step{color:var(--accent);}
 .sl-q p,.sl-qzh p{margin:6px 0;}
 .sl-qzh{color:var(--ink-soft);font-size:14px;border-left:3px solid var(--border);padding-left:10px;}
 .sl-cap{font-size:12.5px;font-weight:700;color:var(--ink-soft);margin:8px 0 4px;}

@@ -2,9 +2,10 @@
    块的字段：
      db     —— 建表 + 数据的 SQL 文件名（相对课程目录，如 "db.sql"）
      case   —— 可选，case study 的说明：{title, story, tables:[{name, desc, cols:[[列名, 说明], …]}], collapsed}，每张表自动显示前 3 行；collapsed 为真时默认收起
-     items  —— 题目 / 示例：{id, title, zh, level, concept, q, qzh, hint, answer, explain, ordered, ss, example, setup}，可以为空（只放表说明）
+     items  —— 题目 / 示例：{id, title, zh, level, concept, new, q, qzh, hint, answer, explain, ordered, ss, example, setup}，可以为空（只放表说明）
                setup：可选，练习题要用到的临时表（DROP / CREATE / INSERT，要能重复运行），运行和判题前先在两个库里各执行一次
                有 answer 的是练习题（可「检查」）；只有 example 的是示例（预先填好、进页面自动运行一次）
+   new：可选，阶梯练习里「本题比上一题多了什么」，显示成黄色一行
    文字里 {{表名}} 显示成表名样式，`列名` 显示成代码样式。
    草稿和做对的记录只存在本机浏览器（localStorage），不写 Firebase；学完一节仍然点页面底部的「学完了」。 */
 import { escapeHTML } from '../core/html.js';
@@ -36,7 +37,7 @@ async function loadSeed(url){
   return seedCache[url];
 }
 
-const LEVEL_ZH = {Easy:'易', Medium:'中', Hard:'难'};
+const LEVEL_ZH = {Easy:'易', Medium:'中', Hard:'难', Step:'阶梯'};
 let MD = s => escapeHTML(s);          // sqlLabHTML 调用时换成页面的 Markdown 渲染
 const mark = s => String(s||'').replace(/\{\{(\w+)\}\}/g, '<span class="sl-tn">$1</span>');
 
@@ -65,6 +66,7 @@ function itemHTML(it, k, md){
   return `<div class="sl-item${ex?'':' sl-demo'}" data-k="${k}">
     <div class="sl-head"><span class="sl-id">${escapeHTML(it.id)}</span><span class="sl-title">${escapeHTML(it.title||'')}${it.zh?` <span class="sl-zh">${escapeHTML(it.zh)}</span>`:''}</span>${lvl}<span class="sl-ok" hidden>✓ 做对了</span></div>
     ${it.concept?`<div class="sl-concept">考点 Tests：${escapeHTML(it.concept)}</div>`:''}
+    ${it.new?`<div class="sl-new">本题新加 New：${escapeHTML(it.new)}</div>`:''}
     ${it.q?`<div class="sl-q">${md(mark(it.q))}</div>`:''}
     ${it.qzh?`<div class="sl-qzh">${md(mark(it.qzh))}</div>`:''}
     ${ex?`<div class="sl-exp"><div class="sl-cap">预期结果 Expected output</div><div class="sl-scroll sl-exp-body">加载中…</div></div>`:''}

@@ -4,6 +4,7 @@
 
 数据：
   cases.json —— 三个 case study 的表说明、题目、参考答案（SQLite 写法）、SQL Server 差异
+  ladder.json —— 阶梯练习 26 题（A 连表热身 / B CASE WHEN / C CTE / D 窗口函数），来自 C:\projects\learning\SQL面试题\cases.js 的 LADDER
   db.sql     —— 练习数据库（自编的医疗器械分销商数据，2026 年 1–6 月），复制到 courses/sql-case/db.sql
 内容块 sql-lab 的格式见 js/study/sqllab.js 开头的注释。
 """
@@ -544,6 +545,73 @@ def case_unit(uid, title, en, minutes, cid, ids, objectives, kw, quiz, extra=Non
     blocks = ([APPROACH] if uid == 'u03' else []) + [case_block(cid, ids)] + (extra or []) + [kw]
     return {'id': uid, 'title': title, 'en': en, 'minutes': minutes, 'objectives': objectives, 'blocks': blocks,
             'references': refs or [REFS['sqlite'], REFS['lc']], 'quiz': {'questions': quiz}}
+
+# ================================================================ 阶梯练习（每题只比上一题多一样新东西；数据见 ladder.json）
+import re as _re
+LADDER = json.load(open(os.path.join(HERE, 'ladder.json'), encoding='utf-8'))
+def _md(h): return _re.sub(r'</?b>', '**', h.replace('<br><br>', '\n\n').replace('<br>', '\n'))
+def ladder_block(prefix):
+    items = []
+    for q in LADDER['qs']:
+        if not q['id'].startswith(prefix): continue
+        it = {k: q[k] for k in ('id', 'title', 'level', 'concept', 'new', 'q', 'qzh', 'hint', 'answer', 'ss') if k in q}
+        if q.get('ordered'): it['ordered'] = True
+        items.append(it)
+    tables = [{'name': t['name'], 'desc': f"{t['desc']} {TABLE_ZH.get(t['name'], '')}".strip(), 'cols': t['cols']} for t in CASES['1']['tables']]
+    if prefix in ('C', 'D'):
+        tables += [{'name': t['name'], 'desc': f"{t['desc']} {TABLE_ZH.get(t['name'], '')}".strip(), 'cols': t['cols']} for t in CASES['2']['tables'] if t['name'] == 'inventory']
+    return {'type': 'sql-lab', 'db': 'db.sql',
+            'case': {'title': '阶梯练习 · Step by step', 'story': _md(LADDER['story']), 'tables': tables, 'collapsed': True},
+            'items': items}
+def ladder_unit(uid, title, en, minutes, prefixes, objectives, kw, quiz):
+    return {'id': uid, 'title': title, 'en': en, 'minutes': minutes, 'objectives': objectives,
+            'blocks': [ladder_block(p) for p in prefixes] + [kw],
+            'references': [REFS['sqlite'], REFS['lc']], 'quiz': {'questions': quiz}}
+
+units.append(ladder_unit('l1', '阶梯练习（一）：连表热身 + CASE WHEN', 'Step-by-step I: Joins Warm-up & CASE WHEN', 45, ['A', 'B'],
+  ['从 Case 1.4 的难度起步：**JOIN + GROUP BY + WHERE** 热身',
+   '用 **CASE WHEN** 给每行贴标签，按标签分组',
+   '把 CASE 放进 SUM，做 **条件计数 / 条件汇总**，最后写出 Case 1.6 的行转列'],
+  KW(('条件表达式', 'CASE WHEN', 'SQL 里的 if：CASE WHEN 条件 THEN 值 … ELSE 值 END'),
+     ('条件汇总', 'conditional aggregation', 'SUM(CASE WHEN … THEN 1 ELSE 0 END) 计数；THEN 金额 就是条件求和'),
+     ('行转列', 'pivot', '每个类别一个 SUM(CASE …) 列')),
+  [Q('`CASE WHEN qty >= 20 THEN \'Standard\' WHEN qty >= 50 THEN \'Bulk\' ELSE \'Small\' END`，qty = 80 时返回：',
+     ["'Bulk'", "'Standard'", "'Small'", 'NULL'], 1,
+     'CASE 从上往下判断，命中第一个就停。80 先满足 >= 20，所以是 Standard；范围要从严到宽写（先 >= 50）。'),
+   Q('B3 里写 `GROUP BY size`（SELECT 里的别名），哪种数据库会报错？',
+     ['SQLite', 'MySQL', 'SQL Server', 'PostgreSQL'], 2,
+     'SQL Server 和 Oracle 按标准执行顺序，GROUP BY 时别名还不存在，要把整段 CASE 再写一遍，或者先放进 CTE。'),
+  ]))
+
+units.append(ladder_unit('l2', '阶梯练习（二）：CTE（WITH … AS）', 'Step-by-step II: CTEs (WITH … AS)', 40, ['C'],
+  ['用 **CTE** 先算出中间结果、起名字，再在外层筛选、汇总',
+   '把 CTE 和 **CASE、JOIN** 组合使用',
+   '写 **两个 CTE**：一个用另一个的结果，或两个各自汇总后再 JOIN（避免行数放大）'],
+  KW(('公用表表达式', 'CTE (WITH … AS)', '给一段查询起名字，后面当成一张表用'),
+     ('分步写', 'step-by-step query', '先算每单金额，再算平均，再比较'),
+     ('行数放大', 'fan-out', '两张多行表直接 JOIN，数字被重复计算；先各自汇总再连')),
+  [Q('C3 要找「金额高于平均值」的订单，为什么不能直接写 `WHERE order_value > AVG(order_value)`？',
+     ['因为 AVG 只能用在 SELECT 里', '因为 WHERE 在分组之前执行，不能直接用聚合函数；要先用 CTE 或子查询算出平均值', '因为 order_value 是别名', '因为 AVG 返回小数'], 1,
+     'WHERE 逐行筛选，那时还没有「所有订单的平均值」；聚合要在子查询或 CTE 里先算好。'),
+   Q('写两个 CTE 时，正确的语法是：',
+     ['WITH a AS (…) WITH b AS (…) SELECT …', 'WITH a, b AS (…) SELECT …', 'WITH (a AS …; b AS …) SELECT …', 'WITH a AS (…), b AS (…) SELECT …'], 3,
+     '只写一个 WITH，多个 CTE 用逗号隔开；后面的 CTE 可以引用前面的。'),
+  ]))
+
+units.append(ladder_unit('l3', '阶梯练习（三）：窗口函数', 'Step-by-step III: Window Functions', 35, ['D'],
+  ['用 **ROW_NUMBER() OVER** 编号，加 **PARTITION BY** 分组编号',
+   '把窗口函数放进 CTE，外层筛 `rn = 1` 取每组第一',
+   '用 `SUM() OVER (ORDER BY …)` 算累计值，用 **LAG** 取上一行，算环比（Case 1.7、1.8）'],
+  KW(('窗口函数', 'window function', '在每行旁边附上一个按组 / 按顺序算出来的值，行数不变'),
+     ('分区', 'PARTITION BY', '窗口里的「分组」，每组各自编号或汇总'),
+     ('上一行', 'LAG', '取同一窗口里上一行的值')),
+  [Q('`ROW_NUMBER() OVER (PARTITION BY category ORDER BY unit_price DESC)` 和 `GROUP BY category` 最大的区别是：',
+     ['窗口函数不减少行数，每行都保留；GROUP BY 每组压成一行', '没有区别', 'GROUP BY 更快', '窗口函数不能排序'], 0,
+     '窗口函数只是在每行旁边加一列，原来的行都还在；GROUP BY 会把每组合成一行。'),
+   Q('D3 要取每个类别最贵的产品，为什么要把 D2 放进 CTE，再在外面写 `WHERE rn = 1`？',
+     ['因为 CTE 更快', '因为 ROW_NUMBER 只能在 CTE 里用', '因为窗口函数在 SELECT 阶段才算出来，同一层的 WHERE 还看不到 rn', '因为 rn 是保留字'], 2,
+     '执行顺序是 WHERE 在 SELECT 之前；要在外面一层才能筛窗口函数的结果。'),
+  ]))
 
 units.append(case_unit('u03', 'Case 1 销售表现（上）：分组、连表、子查询与行转列', 'Case 1 Sales Performance I: Grouping, Joins, Subqueries & Pivot', 40, '1',
   ['1.1', '1.2', '1.3', '1.4', '1.5', '1.6'],
